@@ -17,11 +17,15 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/proto"
 
 	qacctest "github.com/getsynq/terraform-provider-quality/internal/acctest"
 	"github.com/getsynq/terraform-provider-quality/internal/client"
 	"github.com/getsynq/terraform-provider-quality/internal/fakeapi"
+	"github.com/getsynq/terraform-provider-quality/internal/resources/alert"
 	"github.com/getsynq/terraform-provider-quality/internal/resources/common"
 )
 
@@ -58,7 +62,7 @@ resource "quality_alert" "test" {
       { email = { recipient_emails = ["alice@example.com"] } },
     ]
     settings = {
-      severities = ["SEVERITY_ERROR", "SEVERITY_FATAL"]
+      severities = ["SEVERITY_FATAL", "SEVERITY_ERROR"]
       ongoing    = { schedule = { cron = "0 9 * * MON" } }
     }
   }
@@ -93,7 +97,9 @@ import {
 func writes(fake *fakeapi.Server) []*servicesv2.UpsertRequest {
 	var out []*servicesv2.UpsertRequest
 	for _, r := range fake.Requests(upsertRPC) {
-		out = append(out, r.(*servicesv2.UpsertRequest))
+		if rq := r.(*servicesv2.UpsertRequest); !rq.ValidateOnly {
+			out = append(out, rq)
+		}
 	}
 	return out
 }
@@ -158,10 +164,11 @@ func TestAlertCRUD(t *testing.T) {
 				ResourceName:      addr,
 				ImportState:       true,
 				ImportStateVerify: true,
-				// The import reads the canonical form and the names that the
-				// server gave.
+				// The import reads the canonical form, the severities in
+				// their enum order and the names that the server gave.
 				ImportStateVerifyIgnore: []string{
 					"issue_lifecycle.trigger.resolver_ql",
+					"issue_lifecycle.settings.severities",
 					"template.structured.summary.0.name",
 					"template.structured.issue_details.0.name",
 				},
@@ -214,8 +221,61 @@ func TestAlertCRUD(t *testing.T) {
 	if len(dels) != 1 {
 		t.Fatalf("Delete calls = %d, want 1", len(dels))
 	}
-	if d := dels[0].(*servicesv2.DeleteRequest); d.Etag == nil || d.GetIdentifier().GetFqn() != fqn {
-		t.Errorf("delete request = %v, want the fqn and the etag", d)
+	if d := dels[0].(*servicesv2.DeleteRequest); d.Etag == nil || d.GetIdentifier().GetFqn() != fqn || d.GetConfigNamespace() != common.Namespace {
+		t.Errorf("delete request = %v, want the fqn, the etag and the namespace", d)
+	}
+}
+
+func TestAlertPlanCheck(t *testing.T) {
+	fake, c := fakeapi.Start(t)
+	alert.SetValidateOnly(t, true)
+	st, err := status.New(codes.InvalidArgument, "invalid request").WithDetails(&errdetails.BadRequest{
+		FieldViolations: []*errdetails.BadRequest_FieldViolation{{
+			Field:       "issue_lifecycle.settings.ongoing.schedule.cron",
+			Description: "not a valid cron expression",
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake.FailNext(upsertRPC, st.Err())
+	cfg := issueAlert("Finance issues", "")
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: qacctest.Factories(c),
+		Steps: []resource.TestStep{
+			{
+				Config:      cfg,
+				ExpectError: regexp.MustCompile(`(?s)not\s+a\s+valid\s+cron\s+expression.*INVALID_ARGUMENT`),
+			},
+			{
+				// The check passes: the plan sends validate_only, then the
+				// apply writes.
+				Config: cfg,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+			},
+			{
+				Config: issueAlert("Finance issues renamed", ""),
+			},
+		},
+	})
+	reqs := fake.Requests(upsertRPC)
+	if !reqs[0].(*servicesv2.UpsertRequest).ValidateOnly {
+		t.Error("the first request is not a plan check")
+	}
+	if w := writes(fake); len(w) != 2 {
+		t.Fatalf("writes = %d, want the create and the update", len(w))
+	}
+	var checks []*servicesv2.UpsertRequest
+	for _, r := range reqs {
+		if rq := r.(*servicesv2.UpsertRequest); rq.ValidateOnly {
+			checks = append(checks, rq)
+		}
+	}
+	last := checks[len(checks)-1]
+	if last.GetConfigNamespace() != common.Namespace || last.GetEtag() == "" || last.GetName() != "Finance issues renamed" {
+		t.Errorf("plan check of the update = %v, want the namespace and the etag", last)
 	}
 }
 
@@ -342,8 +402,11 @@ func TestAlertTakenByOtherTool(t *testing.T) {
 	}
 }
 
+// The API fixes the kind, so the plan check of the update would fail. The
+// plan skips it.
 func TestAlertKindChangeReplaces(t *testing.T) {
 	fake, c := fakeapi.Start(t)
+	alert.SetValidateOnly(t, true)
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: qacctest.Factories(c),
 		Steps: []resource.TestStep{
@@ -362,6 +425,74 @@ func TestAlertKindChangeReplaces(t *testing.T) {
 	}
 }
 
+// A change of the owner replaces the alert. The plan skips the check of the
+// update.
+func TestAlertOwnerChangeReplaces(t *testing.T) {
+	fake, c := fakeapi.Start(t)
+	alert.SetValidateOnly(t, true)
+	cfg := func(owner string) string {
+		return fmt.Sprintf(`
+resource "quality_alert" "test" {
+  fqn  = %q
+  name = "Schema changes"
+  schema_change = {
+    trigger  = { resolver_ql = %q }
+    targets  = [{ owner = { owner_path = %q } }]
+    settings = {}
+    owner    = { owner_path = %q }
+  }
+}
+`, fqn, query, owner, owner)
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: qacctest.Factories(c),
+		Steps: []resource.TestStep{
+			{
+				Config: cfg("owner-finance"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+			},
+			{
+				Config: cfg("owner-sales"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply:             []plancheck.PlanCheck{plancheck.ExpectResourceAction(addr, plancheck.ResourceActionDestroyBeforeCreate)},
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+			},
+		},
+	})
+	if a := writes(fake); len(a) != 2 || a[1].GetSchemaChange().GetOwner().GetOwnerPath() != "owner-sales" {
+		t.Errorf("writes = %v", a)
+	}
+}
+
+// The server ignores the template of a kind other than an issue alert, and
+// the read gives no template. The plan must converge.
+func TestAlertTemplateOfOtherKind(t *testing.T) {
+	_, c := fakeapi.Start(t)
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: qacctest.Factories(c),
+		Steps: []resource.TestStep{{
+			Config: fmt.Sprintf(`
+resource "quality_alert" "test" {
+  fqn      = %q
+  name     = "Schema changes"
+  template = { plain = "A schema changed" }
+  schema_change = {
+    trigger  = { resolver_ql = %q }
+    targets  = [{ slack = { channel = "#finance-alerts" } }]
+    settings = {}
+  }
+}
+`, fqn, query),
+			ConfigPlanChecks: resource.ConfigPlanChecks{
+				PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+			},
+		}},
+	})
+}
+
 // An alert that someone deleted is created again. A delete of an alert that
 // is gone succeeds.
 func TestAlertDeletedOutside(t *testing.T) {
@@ -369,7 +500,7 @@ func TestAlertDeletedOutside(t *testing.T) {
 	remove := func() {
 		id := &servicesv2.AlertIdentifier{}
 		id.SetFqn(fqn)
-		if _, err := c.Alerts().Delete(context.Background(), &servicesv2.DeleteRequest{Identifier: id}); err != nil {
+		if _, err := c.Alerts().Delete(context.Background(), &servicesv2.DeleteRequest{Identifier: id, ConfigNamespace: proto.String(common.Namespace)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -442,22 +573,119 @@ resource "quality_alert" "test" {
 				ResourceName:      addr,
 				ImportState:       true,
 				ImportStateVerify: true,
+				// The server ignores the template of a schema change
+				// alert, so the import reads none.
+				ImportStateVerifyIgnore: []string{"schema_change.trigger.resolver_ql", "template"},
+			},
+		},
+	})
+}
+
+// TestAccAlertIssue writes an issue alert with template blocks that have no
+// name, severities in no order and no grouping. The plan must converge.
+func TestAccAlertIssue(t *testing.T) {
+	env := qacctest.PreCheckAcc(t, "QUALITY_CLIENT_ID", "QUALITY_CLIENT_SECRET", "QUALITY_TEST_USER_EMAIL")
+	id := "tf-acc-" + acctest.RandString(10)
+	cfg := fmt.Sprintf(`
+resource "quality_alert" "test" {
+  fqn  = %[1]q
+  name = %[1]q
+  template = {
+    structured = {
+      summary       = [{ content = "{{ issue.title }}" }]
+      issue_details = [{ content = "{{ issue.title }}" }, { name = "tf-acc-details", content = "{{ issue.summary }}" }]
+    }
+  }
+  issue_lifecycle = {
+    trigger = { resolver_ql = "with_type(  \"table\"  )" }
+    targets = [{ email = { recipient_emails = [%[2]q] } }]
+    settings = {
+      severities = ["SEVERITY_FATAL", "SEVERITY_WARN"]
+      ongoing    = { stream = {} }
+    }
+  }
+}
+`, id, env[2])
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: qacctest.AccFactories(),
+		CheckDestroy:             checkAccDestroyed,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+			},
+			{
+				ResourceName:      addr,
+				ImportState:       true,
+				ImportStateVerify: true,
 				ImportStateVerifyIgnore: []string{
-					"schema_change.trigger.resolver_ql",
+					"issue_lifecycle.trigger.resolver_ql",
+					"issue_lifecycle.settings.severities",
 					"template.structured.summary.0.name",
+					"template.structured.issue_details.0.name",
 				},
 			},
 		},
 	})
 }
 
-func checkAccDestroyed(s *terraform.State) error {
-	c, err := client.New(context.Background(), client.Config{
+// TestAccAlertImportAdopts makes an alert with no namespace, as the app does,
+// then imports it. The apply adopts it.
+func TestAccAlertImportAdopts(t *testing.T) {
+	env := qacctest.PreCheckAcc(t, "QUALITY_CLIENT_ID", "QUALITY_CLIENT_SECRET", "QUALITY_TEST_USER_EMAIL")
+	id := "tf-acc-" + acctest.RandString(10)
+	c, err := accClient()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = c.Close() }()
+	email := &alertsv2.AlertingTarget{}
+	email.SetEmail(&alertsv2.EmailTarget{RecipientEmails: []string{env[2]}})
+	rq := &servicesv2.UpsertRequest{Fqn: id, Name: id}
+	rq.SetIncidentLifecycle(&alertsv2.IncidentLifecycleAlert{
+		Targets:  []*alertsv2.AlertingTarget{email},
+		Settings: &alertsv2.IncidentLifecycleAlertSettings{States: []incidentsv1.Incident_State{incidentsv1.Incident_STATE_OPEN}},
+	})
+	if _, err := c.Alerts().Upsert(context.Background(), rq); err != nil {
+		t.Fatal(err)
+	}
+	cfg := importBlock(id) + fmt.Sprintf(`
+resource "quality_alert" "test" {
+  fqn  = %[1]q
+  name = %[1]q
+  incident_lifecycle = {
+    targets  = [{ email = { recipient_emails = [%[2]q] } }]
+    settings = { states = ["STATE_OPEN"] }
+  }
+}
+`, id, env[2])
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: qacctest.AccFactories(),
+		CheckDestroy:             checkAccDestroyed,
+		Steps: []resource.TestStep{{
+			Config: cfg,
+			ConfigPlanChecks: resource.ConfigPlanChecks{
+				PreApply:             []plancheck.PlanCheck{plancheck.ExpectResourceAction(addr, plancheck.ResourceActionUpdate)},
+				PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+			},
+			Check: resource.TestCheckResourceAttr(addr, "config_namespace", common.Namespace),
+		}},
+	})
+}
+
+func accClient() (*client.Client, error) {
+	return client.New(context.Background(), client.Config{
 		ClientID:     os.Getenv("QUALITY_CLIENT_ID"),
 		ClientSecret: os.Getenv("QUALITY_CLIENT_SECRET"),
 		Endpoint:     os.Getenv("QUALITY_API_ENDPOINT"),
 		Region:       os.Getenv("QUALITY_REGION"),
 	})
+}
+
+func checkAccDestroyed(s *terraform.State) error {
+	c, err := accClient()
 	if err != nil {
 		return err
 	}

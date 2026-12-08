@@ -79,7 +79,7 @@ The provider needs these API changes. The work packages name the change that blo
 | A4 | `config_namespace`, `expected_config_namespace` and `validate_only` on domains | WP8 | internal issue |
 | A5 | Alert adoption of an alert with no namespace, `expected_config_namespace`, `validate_only` | WP9 | internal issue |
 
-A1, A2 and A3 are merged on the server. Release 0.1 still waits until that change runs in every region. What the provider must know from it:
+A1, A2, A3, A4 and A5 are merged on the server. Release 0.1 still waits until that change runs in every region. What the provider must know from it:
 
 - A public API client gets the full write rules, so the provider sends `config_namespace = "opentofu"` on every write, also on a delete.
 - `DeleteOwner`, the data product `Delete`, `SetDefinition`, `UpsertDefinitionPart` and `RemoveDefinitionPart` also take `config_namespace`.
@@ -203,13 +203,16 @@ The steps:
 - The server reads a query that is only `in_domain("<id>")` back as a `domain_id` part. The definition comparison treats a `domain_id` part as that query.
 - The acceptance tests passed against a local API server on 2026-12-08.
 
-### WP9 `quality_alert`: blocked (A5)
+### WP9 `quality_alert`: done
 
-- The `id` is the `fqn`. A change of `fqn` or of the alert kind forces a replace.
-- A create reads the `fqn` first. If an alert with that `fqn` exists, fail and tell the user to import it. Otherwise the write adopts an alert of the app by accident.
-- `take_over_from` exists on a resource only after its server change ships. A server that does not know `expected_config_namespace` ignores it.
-- `is_disabled` is Optional and Computed.
-- A delete that returns `NOT_FOUND` succeeds.
+- The `id` is the `fqn`. A change of `fqn`, of the alert kind or of the `owner` replaces the alert. The framework does not give `ModifyPlan` the replace paths of the attribute plan modifiers, so `ModifyPlan` compares these attributes itself and skips the plan check of a replace.
+- A create reads the `fqn` first. If an alert with that `fqn` exists, the plan or the create fails and tells the user to import it. The plan of a replace also plans the create while the old alert exists, so the plan refuses only an alert with another namespace.
+- An alert can have the namespace `""`: a configuration-as-code deploy with no namespace. Only an unset namespace is free.
+- `is_disabled` is Optional and Computed. A delete that returns `NOT_FOUND` succeeds. Each delete sends the namespace.
+- The server stores the severities and the incident states in their enum order, names a template block that has no name, and ignores the template of a kind other than `issue_lifecycle`. The read keeps the configured value in each case.
+- `take_over_from` is not done. See § Open questions.
+- The plan check is off in `internal/client/features.go` until A5 runs in every region.
+- The acceptance tests passed against a local API server on 2026-12-08.
 
 ### WP10 `quality_user` resource: done
 
@@ -341,3 +344,4 @@ These decisions change or add to the design spec.
 
 - The registries need the GitHub repository name `terraform-provider-<name>`. Is the name `terraform-provider-quality`, with the registry address `getsynq/quality`?
 - Does an API client with `SCOPE_USER_EDIT` count as an Admin for `BatchSetUserRoles`? Check it in the WP10 acceptance test.
+- Does each resource need `take_over_from`, an attribute that sends `expected_config_namespace`? Without it, a user must remove the object from the other tool before the import.

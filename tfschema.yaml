@@ -277,6 +277,15 @@ resources:
         an alert with no namespace. An empty string is a configuration-as-code deploy that declares
         no namespace.
       id: The `fqn` of the alert. The API makes the UUID of an alert, so the provider uses the `fqn` as the id.
+      issue_lifecycle.targets.owner.owner_path: >-
+        The owner to notify: the `entity_id` of the `quality_owner`, in the form `owner-<uuid>`. The alert goes
+        to the contacts of that owner.
+      schema_change.targets.owner.owner_path: >-
+        The owner to notify: the `entity_id` of the `quality_owner`, in the form `owner-<uuid>`. The alert goes
+        to the contacts of that owner.
+      incident_lifecycle.targets.owner.owner_path: >-
+        The owner to notify: the `entity_id` of the `quality_owner`, in the form `owner-<uuid>`. The alert goes
+        to the contacts of that owner.
       issue_lifecycle.owner.owner_path: >-
         The owner of this alert: the `entity_id` of the `quality_owner`, in the form `owner-<uuid>`.
       schema_change.owner.owner_path: >-

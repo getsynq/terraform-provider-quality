@@ -1,6 +1,7 @@
 package client
 
 import (
+	"buf.build/gen/go/getsynq/api/grpc/go/synq/alerts/services/v2/servicesv2grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/owners/v1/ownersv1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/users/v1/usersv1grpc"
 )
@@ -14,6 +15,7 @@ import (
 var validateOnly = map[string]bool{
 	ownersv1grpc.OwnersService_UpsertOwner_FullMethodName:     false,
 	ownersv1grpc.OwnersService_UpsertOwnership_FullMethodName: false,
+	servicesv2grpc.AlertsService_Upsert_FullMethodName:        false,
 	// dry_run is an old field of BatchSetUserRoles. Every server knows it.
 	usersv1grpc.UsersService_BatchSetUserRoles_FullMethodName: true,
 }

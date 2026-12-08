@@ -2,12 +2,16 @@
 package alert
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"slices"
 
+	"buf.build/gen/go/getsynq/api/grpc/go/synq/alerts/services/v2/servicesv2grpc"
 	servicesv2 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/alerts/services/v2"
 	templatesv2 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/alerts/templates/v2"
 	alertsv2 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/alerts/v2"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -30,6 +34,10 @@ var (
 )
 
 const kind = "alert"
+
+// validateOnlyEnabled tells if the plan check can send validate_only. Nil
+// means client.ValidateOnlyEnabled. Tests set it.
+var validateOnlyEnabled func(rpc string) bool
 
 // kinds are the attributes of the alert kinds. The configuration sets exactly one.
 var kinds = []string{"issue_lifecycle", "schema_change", "incident_lifecycle"}
@@ -58,7 +66,10 @@ func (r *alertResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 				"A change of the alert kind replaces the alert.", "A change of the alert kind replaces the alert."))
 		s.Attributes[k] = a
 	}
-	s.Description += "\n\nThe `fqn` identifies the alert. A change of `fqn`, of the alert kind or of the `owner` " +
+	s.Description = "An alert sends a notification to Slack, Microsoft Teams, email, a webhook or an owner. " +
+		"Set exactly one kind: `issue_lifecycle` for the issues of the selected assets, `schema_change` for " +
+		"the schema changes of the selected assets, or `incident_lifecycle` for the state changes of incidents." +
+		"\n\nThe `fqn` identifies the alert. A change of `fqn`, of the alert kind or of the `owner` " +
 		"replaces the alert. If an alert with the `fqn` exists, the create fails: import the alert with its `fqn`. " +
 		"If the configuration does not set `is_disabled`, the provider keeps the stored value, so a person can " +
 		"pause the alert in the app."
@@ -84,13 +95,14 @@ func (r *alertResource) Configure(_ context.Context, req resource.ConfigureReque
 
 // upsertRequest builds the upsert of m. etag is the etag of the last read, or
 // nil on create.
-func upsertRequest(ctx context.Context, m gen.Model, etag *string) (*servicesv2.UpsertRequest, diag.Diagnostics) {
+func upsertRequest(ctx context.Context, m gen.Model, etag *string, validateOnly bool) (*servicesv2.UpsertRequest, diag.Diagnostics) {
 	req, diags := m.ToProto(ctx)
 	if diags.HasError() {
 		return nil, diags
 	}
 	req.Etag = etag
 	req.ConfigNamespace = proto.String(common.Namespace)
+	req.ValidateOnly = validateOnly
 	return req, diags
 }
 
@@ -126,8 +138,16 @@ func guard(op common.Operation, a *alertsv2.Alert) diag.Diagnostics {
 func fromAPI(ctx context.Context, m *gen.Model, a *alertsv2.Alert) diag.Diagnostics {
 	a = proto.CloneOf(a)
 	keepUnnamedBlocks(ctx, *m, a.GetTemplate())
+	keepOrder(ctx, *m, a)
 	prior := m.ConfigNamespace
+	priorTemplate := m.Template
 	diags := m.FromProto(ctx, a)
+	// The server accepts the template of another kind than an issue alert,
+	// ignores it, and reads it back as unset. Keep the configured template,
+	// so that the plan converges.
+	if !a.HasIssueLifecycle() && !a.HasTemplate() && !priorTemplate.IsUnknown() {
+		m.Template = priorTemplate
+	}
 	m.Id = types.StringValue(a.GetFqn())
 	if a.HasConfigNamespace() {
 		m.ConfigNamespace = types.StringValue(a.GetConfigNamespace())
@@ -161,6 +181,37 @@ func keepUnnamedBlocks(ctx context.Context, m gen.Model, stored *templatesv2.Ale
 	}
 	clear(stored.GetStructured().GetSummary(), prior.GetStructured().GetSummary())
 	clear(stored.GetStructured().GetIssueDetails(), prior.GetStructured().GetIssueDetails())
+}
+
+// keepOrder gives the severities and the incident states of a the order of
+// m if they have the same values. The server stores them in their enum order,
+// and the plan must converge.
+func keepOrder(ctx context.Context, m gen.Model, a *alertsv2.Alert) {
+	prior, diags := m.ToProto(ctx)
+	if diags.HasError() {
+		return
+	}
+	if il := a.GetIssueLifecycle(); il.GetSettings() != nil {
+		if want := prior.GetIssueLifecycle().GetSettings().GetSeverities(); sameValues(want, il.GetSettings().GetSeverities()) {
+			il.GetSettings().SetSeverities(slices.Clone(want))
+		}
+	}
+	if inc := a.GetIncidentLifecycle(); inc.GetSettings() != nil {
+		if want := prior.GetIncidentLifecycle().GetSettings().GetStates(); sameValues(want, inc.GetSettings().GetStates()) {
+			inc.GetSettings().SetStates(slices.Clone(want))
+		}
+	}
+}
+
+// sameValues tells if a and b have the same values, in any order.
+func sameValues[T cmp.Ordered](a, b []T) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	a, b = slices.Clone(a), slices.Clone(b)
+	slices.Sort(a)
+	slices.Sort(b)
+	return slices.Equal(a, b)
 }
 
 // selections returns the known resolver_ql of the trigger of m.
@@ -207,7 +258,8 @@ func (r *alertResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 	if req.Plan.Raw.IsNull() || r.client == nil {
 		return
 	}
-	if !req.State.Raw.IsNull() {
+	creating := req.State.Raw.IsNull()
+	if !creating {
 		changed, diags := common.UpdatePlanned(ctx, req, resp)
 		resp.Diagnostics.Append(diags...)
 		if !changed || diags.HasError() {
@@ -216,12 +268,90 @@ func (r *alertResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 	}
 	var plan gen.Model
 	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
+	var etag *string
+	if !creating {
+		var state gen.Model
+		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+		etag = common.Etag(state.Etag)
+	}
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	if creating && !plan.Fqn.IsNull() && !plan.Fqn.IsUnknown() {
+		// The check of Create, so that the error shows at plan time. A read
+		// error shows at apply. The plan of a replace also plans the create
+		// while the old alert exists, so an alert of the provider only skips
+		// the plan check: Create refuses it if it still exists then.
+		if a, found, err := r.getAlert(ctx, plan.Fqn.ValueString()); err == nil && found {
+			if a.GetConfigNamespace() != common.Namespace {
+				resp.Diagnostics.Append(fqnExists(plan.Fqn.ValueString()))
+			}
+			return
+		}
+	}
 	resp.Diagnostics.Append(common.WarnEmptySelections(ctx, r.client, selections(ctx, plan))...)
-	// UpsertRequest has no validate_only yet (PLAN.md A5), so there is no
-	// plan check: the API rule errors show at apply.
+	// A replace deletes the alert first. The check of the update would fail,
+	// as the API fixes the kind and the owner.
+	if !creating && replaces(ctx, req, resp) {
+		return
+	}
+	unknown, err := common.ConfiguredUnknown(req.Config.Raw, resp.Plan.Raw)
+	if err != nil {
+		resp.Diagnostics.AddError("Cannot check the plan", err.Error())
+		return
+	}
+	action := "update the alert"
+	if creating {
+		action = "create the alert"
+	}
+	resp.Diagnostics.Append(common.CheckPlan(ctx, common.PlanCheck{
+		RPC:               servicesv2grpc.AlertsService_Upsert_FullMethodName,
+		HasValidateOnly:   true,
+		Enabled:           validateOnlyEnabled,
+		ConfiguredUnknown: unknown,
+		Action:            action,
+		Send: func(ctx context.Context) error {
+			rq, diags := upsertRequest(ctx, plan, etag, true)
+			if diags.HasError() {
+				// The apply shows the same error.
+				return nil
+			}
+			_, err := r.client.Alerts().Upsert(ctx, rq)
+			return err
+		},
+	})...)
+}
+
+// replaces tells if the update plan replaces the alert. The framework does not
+// give ModifyPlan the RequiresReplace of the attribute plan modifiers.
+func replaces(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) bool {
+	changed := func(p path.Path, nullOnly bool) bool {
+		var before, after attr.Value
+		if req.State.GetAttribute(ctx, p, &before).HasError() || resp.Plan.GetAttribute(ctx, p, &after).HasError() {
+			return false
+		}
+		if nullOnly {
+			return before.IsNull() != after.IsNull()
+		}
+		return !before.Equal(after)
+	}
+	if changed(path.Root("fqn"), false) {
+		return true
+	}
+	for _, k := range kinds {
+		if changed(path.Root(k), true) {
+			return true
+		}
+	}
+	return changed(path.Root("issue_lifecycle").AtName("owner"), false) ||
+		changed(path.Root("schema_change").AtName("owner"), false)
+}
+
+// fqnExists is the error of a create of an fqn that an alert has.
+func fqnExists(fqn string) diag.Diagnostic {
+	return diag.NewAttributeErrorDiagnostic(path.Root("fqn"), "Cannot create the alert: the fqn exists",
+		fmt.Sprintf("An alert with the fqn %q exists. To manage it with OpenTofu, import it with an "+
+			"`import` block or `tofu import`, with the fqn as the id. Or set another fqn.", fqn))
 }
 
 func (r *alertResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -239,9 +369,7 @@ func (r *alertResource) Create(ctx context.Context, req resource.CreateRequest, 
 		return
 	}
 	if found {
-		resp.Diagnostics.AddAttributeError(path.Root("fqn"), "Cannot create the alert: the fqn exists",
-			fmt.Sprintf("An alert with the fqn %q exists. To manage it with OpenTofu, import it with an "+
-				"`import` block or `tofu import`, with the fqn as the id. Or set another fqn.", fqn))
+		resp.Diagnostics.Append(fqnExists(fqn))
 		return
 	}
 	r.upsert(ctx, &plan, nil, "create the alert", &resp.Diagnostics)
@@ -278,7 +406,7 @@ func (r *alertResource) Update(ctx context.Context, req resource.UpdateRequest, 
 
 // upsert writes m and sets m from the stored alert.
 func (r *alertResource) upsert(ctx context.Context, m *gen.Model, etag *string, action string, diags *diag.Diagnostics) {
-	rq, d := upsertRequest(ctx, *m, etag)
+	rq, d := upsertRequest(ctx, *m, etag, false)
 	diags.Append(d...)
 	if diags.HasError() {
 		return
@@ -347,8 +475,9 @@ func (r *alertResource) Delete(ctx context.Context, req resource.DeleteRequest, 
 	id := &servicesv2.AlertIdentifier{}
 	id.SetFqn(fqn)
 	_, err = r.client.Alerts().Delete(ctx, &servicesv2.DeleteRequest{
-		Identifier: id,
-		Etag:       common.Etag(state.Etag),
+		Identifier:      id,
+		Etag:            common.Etag(state.Etag),
+		ConfigNamespace: proto.String(common.Namespace),
 	})
 	if err = common.IgnoreNotFound(err); err != nil {
 		resp.Diagnostics.Append(common.Diagnose("delete the alert", err, nil)...)

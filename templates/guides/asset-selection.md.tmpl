@@ -15,6 +15,7 @@ A selection is a `resolver_ql` text, for example `with_type("table")`. These att
 
 - `selection.query.resolver_ql` of a `quality_ownership`.
 - `definition.parts[*].query.resolver_ql` of a `quality_data_product` or a `quality_domain`.
+- `issue_lifecycle.trigger.resolver_ql` and `schema_change.trigger.resolver_ql` of a `quality_alert`.
 
 The API stores the text. The server evaluates the selection each time that it uses it, for example
 when it routes an alert. A new asset that matches the selection joins it automatically. An asset that

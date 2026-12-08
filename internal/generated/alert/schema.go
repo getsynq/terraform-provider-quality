@@ -723,7 +723,7 @@ func EmailTargetObjectFromProto(ctx context.Context, msg *alertsv2.EmailTarget) 
 func OwnerTargetAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"owner_path": schema.StringAttribute{
-			Description: "The owner to notify: the owner's `entity_id` from `synq.owners.v1.OwnersService` (`owner-<uuid>`). The alert goes to the contacts of that owner.",
+			Description: "The owner to notify: the `entity_id` of the `quality_owner`, in the form `owner-<uuid>`. The alert goes to the contacts of that owner.",
 			Required:    true,
 		},
 	}

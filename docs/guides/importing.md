@@ -20,6 +20,7 @@ An import does not change the object. The first apply after the import writes th
 | `quality_ownership` | The UUID of the ownership. | `3e9c6f41-5a7d-4f8e-b1a2-cd3e4f506172` |
 | `quality_data_product` | The UUID of the data product. | `9d1e2f30-4b5c-4d6e-8f70-81a2b3c4d5e6` |
 | `quality_domain` | The UUID of the domain. | `8f0c3a52-6a1e-4c55-9d0e-2f4b1c7a9e01` |
+| `quality_alert` | The `fqn` of the alert. | `finance.issues` |
 | `quality_user` | The email of the user. | `alice@example.com` |
 | `quality_domain_member` | The UUID of the domain and the UUID of the user, as `<domain_id>/<user_id>`. | `8f0c3a52-6a1e-4c55-9d0e-2f4b1c7a9e01/1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed` |
 | `quality_integration` | The UUID of the integration. The first apply after the import sends each configured secret. | `2c4e6a80-1b3d-4f5a-8c7e-9d0f1a2b3c4d` |

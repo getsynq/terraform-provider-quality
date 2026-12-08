@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"slices"
 
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/alerts/services/v2/servicesv2grpc"
 	servicesv2 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/alerts/services/v2"
@@ -16,10 +17,12 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-// The namespace rule of an alert upsert: a write with a namespace adopts an
-// alert with no namespace. If the alert has a namespace, the write must send
-// the same value, and an unset value differs from "". The pinned SDK has no
-// expected_config_namespace and no validate_only yet (API prerequisite A5).
+// The namespace rules of an alert are not those of the other objects: an
+// unset namespace and "" are different values, and "" is not free. See
+// checkAlertNamespace. On the legacy server, before the API change of A5, the
+// namespace of an existing alert is fixed and a write must send the same
+// value. The legacy server ignores expected_config_namespace, config_origin
+// and validate_only, and a delete ignores config_namespace.
 
 type alertsSrv struct {
 	servicesv2grpc.UnimplementedAlertsServiceServer
@@ -89,6 +92,16 @@ func renderTrigger(kind string, a *alertsv2.Alert) error {
 	return nil
 }
 
+func alertOwner(a *alertsv2.Alert) *alertsv2.Owner {
+	switch {
+	case a.HasIssueLifecycle():
+		return a.GetIssueLifecycle().GetOwner()
+	case a.HasSchemaChange():
+		return a.GetSchemaChange().GetOwner()
+	}
+	return nil
+}
+
 func storedAlertKind(a *alertsv2.Alert) string {
 	switch {
 	case a.HasIssueLifecycle():
@@ -121,28 +134,52 @@ func (al *alertsSrv) Upsert(_ context.Context, req *servicesv2.UpsertRequest) (*
 	if err := renderTrigger(kind, next); err != nil {
 		return nil, err
 	}
+	// As the server: it stores the severities in their enum order.
+	if il := next.GetIssueLifecycle(); il != nil {
+		slices.Sort(il.GetSettings().GetSeverities())
+	}
+	if inc := next.GetIncidentLifecycle(); inc != nil {
+		slices.Sort(inc.GetSettings().GetStates())
+	}
+	if !exists && req.ExpectedConfigNamespace != nil && !s.legacy {
+		return nil, status.Errorf(codes.FailedPrecondition, "expected_config_namespace is set, but no alert has the fqn %q", req.Fqn)
+	}
+	next.ConfigNamespace = optString(req.ConfigNamespace)
 	if exists {
-		if stored.ConfigNamespace != nil && (req.ConfigNamespace == nil || *stored.ConfigNamespace != *req.ConfigNamespace) {
-			return nil, status.Errorf(codes.FailedPrecondition,
-				"the alert has the config namespace %s, the request sent %s: they must be equal", nsText(stored.ConfigNamespace), nsText(req.ConfigNamespace))
+		if s.legacy {
+			if (stored.ConfigNamespace == nil) != (req.ConfigNamespace == nil) || deref(stored.ConfigNamespace) != deref(req.ConfigNamespace) {
+				return nil, status.Errorf(codes.FailedPrecondition,
+					"the alert has the config namespace %s, the request sent %s: they must be equal", nsText(stored.ConfigNamespace), nsText(req.ConfigNamespace))
+			}
+		} else if err := checkAlertNamespace(stored.ConfigNamespace, req.ConfigNamespace, req.ExpectedConfigNamespace); err != nil {
+			return nil, err
 		}
 		if k := storedAlertKind(stored); k != kind {
 			return nil, status.Errorf(codes.FailedPrecondition, "the alert is %s, it cannot change to %s", k, kind)
 		}
+		if !proto.Equal(alertOwner(stored), alertOwner(next)) {
+			return nil, status.Errorf(codes.FailedPrecondition, "the owner of an alert cannot change: delete the alert and upsert it again")
+		}
 		next.Id = stored.Id
 		next.CreatedAt = stored.CreatedAt
 		next.IsDisabled = stored.IsDisabled
-		next.ConfigNamespace = stored.ConfigNamespace
+		next.ConfigOrigin = stored.ConfigOrigin
 	}
-	if req.Template != nil {
+	if !s.legacy {
+		changed := next.HasConfigNamespace() != stored.HasConfigNamespace() || next.GetConfigNamespace() != stored.GetConfigNamespace()
+		next.ConfigOrigin = storeOrigin(next.ConfigOrigin, req.ConfigOrigin, changed)
+	}
+	// As the server: only an issue alert stores the template. Another kind
+	// accepts it and ignores it.
+	if req.Template != nil && kind == "issue_lifecycle" {
 		next.Template = clone(req.Template)
 		nameBlocks(next.Template.GetStructured())
 	}
-	if req.ConfigNamespace != nil {
-		next.ConfigNamespace = proto.String(*req.ConfigNamespace)
-	}
 	if req.IsDisabled != nil {
 		next.IsDisabled = *req.IsDisabled
+	}
+	if req.ValidateOnly && !s.legacy {
+		return &servicesv2.UpsertResponse{Alert: next, Created: !exists}, nil
 	}
 	next.Etag = s.nextEtag()
 	s.alerts[req.Fqn] = next
@@ -160,6 +197,33 @@ func nameBlocks(t *templatesv2.StructuredTemplate) {
 			b.SetName(fmt.Sprintf("block-%x", sha256.Sum256([]byte(b.GetContent())))[:14])
 		}
 	}
+}
+
+// checkAlertNamespace applies the rules of UpsertRequest.config_namespace to
+// a write of an existing alert. stored is the namespace of the alert, sent the
+// config_namespace of the request and expected its expected_config_namespace.
+// Each is nil if unset.
+func checkAlertNamespace(stored, sent, expected *string) error {
+	if expected != nil {
+		if stored == nil || *stored != *expected {
+			return status.Errorf(codes.FailedPrecondition,
+				"expected_config_namespace is %q, but the alert has the config namespace %s", *expected, nsText(stored))
+		}
+		return nil
+	}
+	if stored == nil || (sent != nil && *sent == *stored) {
+		return nil
+	}
+	return status.Errorf(codes.FailedPrecondition,
+		"the alert has the config namespace %s: only that config can change it, or a write with expected_config_namespace %q", nsText(stored), *stored)
+}
+
+func optString(p *string) *string {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
 }
 
 func nsText(ns *string) string {
@@ -207,6 +271,11 @@ func (al *alertsSrv) Delete(_ context.Context, req *servicesv2.DeleteRequest) (*
 	}
 	if err := checkEtag(req.Etag, a.Etag, true); err != nil {
 		return nil, err
+	}
+	if !s.legacy {
+		if err := checkAlertNamespace(a.ConfigNamespace, req.ConfigNamespace, nil); err != nil {
+			return nil, err
+		}
 	}
 	delete(s.alerts, a.GetFqn())
 	return &servicesv2.DeleteResponse{}, nil

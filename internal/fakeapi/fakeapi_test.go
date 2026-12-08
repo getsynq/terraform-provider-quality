@@ -277,8 +277,10 @@ func TestAlerts(t *testing.T) {
 	if got["tf.a"] == nil {
 		t.Fatalf("BatchGet = %v", got)
 	}
-	must(al.Delete(ctx, &servicesv2.DeleteRequest{Identifier: byFqn}))
 	_, err = al.Delete(ctx, &servicesv2.DeleteRequest{Identifier: byFqn})
+	wantCode(t, err, codes.FailedPrecondition)
+	must(al.Delete(ctx, &servicesv2.DeleteRequest{Identifier: byFqn, ConfigNamespace: proto.String(tofu)}))
+	_, err = al.Delete(ctx, &servicesv2.DeleteRequest{Identifier: byFqn, ConfigNamespace: proto.String(tofu)})
 	wantCode(t, err, codes.NotFound)
 }
 
@@ -298,6 +300,24 @@ func TestAlertAdoptionAndBlockNames(t *testing.T) {
 	must(al.Upsert(ctx, &servicesv2.UpsertRequest{Fqn: "cli.a", Name: "A", Kind: kind, ConfigNamespace: proto.String("")}))
 	_, err := al.Upsert(ctx, &servicesv2.UpsertRequest{Fqn: "cli.a", Name: "A", Kind: kind, ConfigNamespace: proto.String(tofu)})
 	wantCode(t, err, codes.FailedPrecondition)
+	// A take over needs the stored namespace, and an alert that exists.
+	_, err = al.Upsert(ctx, &servicesv2.UpsertRequest{Fqn: "cli.a", Name: "A", Kind: kind, ConfigNamespace: proto.String(tofu), ExpectedConfigNamespace: proto.String("other")})
+	wantCode(t, err, codes.FailedPrecondition)
+	_, err = al.Upsert(ctx, &servicesv2.UpsertRequest{Fqn: "new.a", Name: "A", Kind: kind, ConfigNamespace: proto.String(tofu), ExpectedConfigNamespace: proto.String("")})
+	wantCode(t, err, codes.FailedPrecondition)
+	// validate_only writes nothing.
+	dry := must(al.Upsert(ctx, &servicesv2.UpsertRequest{Fqn: "cli.a", Name: "B", Kind: kind, ConfigNamespace: proto.String(tofu), ExpectedConfigNamespace: proto.String(""), ValidateOnly: true}))
+	if dry.Alert.GetConfigNamespace() != tofu || dry.Alert.GetName() != "B" {
+		t.Fatalf("validate_only response = %v", dry.Alert)
+	}
+	cli := &servicesv2.AlertIdentifier{Identifier: &servicesv2.AlertIdentifier_Fqn{Fqn: "cli.a"}}
+	if a := must(al.BatchGet(ctx, &servicesv2.BatchGetRequest{Identifiers: []*servicesv2.AlertIdentifier{cli}})).Alerts["cli.a"]; a.GetName() != "A" || a.GetConfigNamespace() != "" {
+		t.Fatalf("stored alert = %v, want no change after validate_only", a)
+	}
+	taken := must(al.Upsert(ctx, &servicesv2.UpsertRequest{Fqn: "cli.a", Name: "A", Kind: kind, ConfigNamespace: proto.String(tofu), ExpectedConfigNamespace: proto.String("")}))
+	if taken.Alert.GetConfigNamespace() != tofu || taken.Alert.GetEtag() == "" {
+		t.Fatalf("take over = %v", taken.Alert)
+	}
 	// The kind is fixed.
 	_, err = al.Upsert(ctx, &servicesv2.UpsertRequest{Fqn: "app.a", Name: "A", ConfigNamespace: proto.String(tofu),
 		Kind: &servicesv2.UpsertRequest_IncidentLifecycle{IncidentLifecycle: &alertsv2.IncidentLifecycleAlert{}}})
@@ -307,7 +327,9 @@ func TestAlertAdoptionAndBlockNames(t *testing.T) {
 		Summary:      []*templatesv2.TemplateBlock{{Content: "x"}, {Name: proto.String("mine"), Content: "y"}},
 		IssueDetails: []*templatesv2.TemplateBlock{{Content: "x"}},
 	}}}
-	named := must(al.Upsert(ctx, &servicesv2.UpsertRequest{Fqn: "app.a", Name: "A", Kind: kind, ConfigNamespace: proto.String(tofu), Template: tpl}))
+	// Only an issue alert stores the template.
+	issue := &servicesv2.UpsertRequest_IssueLifecycle{IssueLifecycle: &alertsv2.IssueLifecycleAlert{}}
+	named := must(al.Upsert(ctx, &servicesv2.UpsertRequest{Fqn: "issue.a", Name: "A", Kind: issue, ConfigNamespace: proto.String(tofu), Template: tpl}))
 	st := named.Alert.GetTemplate().GetStructured()
 	if n := st.GetSummary()[0].GetName(); n == "" || n != st.GetIssueDetails()[0].GetName() || st.GetSummary()[1].GetName() != "mine" {
 		t.Fatalf("template = %v, want one server name for the block x", st)

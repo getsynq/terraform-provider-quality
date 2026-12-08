@@ -11,7 +11,7 @@ objects through the API. This guide tells how the provider works together with t
 
 ## One tool for each object
 
-Each owner and each data product has a config namespace. The config namespace tells which tool
+Each owner, data product, domain and alert has a config namespace. The config namespace tells which tool
 manages the object. The provider uses the namespace `opentofu`.
 
 - Each write of the provider sends `config_namespace = "opentofu"`. The first write stores it on the
@@ -19,6 +19,9 @@ manages the object. The provider uses the namespace `opentofu`.
 - The API refuses a write of a tool that sends another namespace. So two tools do not overwrite the
   changes of each other.
 - An ownership has no config namespace of its own. The namespace of its owner covers it.
+- An alert can have the empty namespace `""`. A configuration-as-code deploy that declares no namespace
+  stores it. The provider does not import, update or delete such an alert. Only an alert with no
+  namespace is free.
 - `quality_user` and `quality_domain_member` have no config namespace. The app and each tool can change
   them.
 
@@ -65,6 +68,7 @@ provider keeps the value that the app stores. A change in the app then shows no 
 | `quality_ownership` | `alert` and each of its fields: `severities`, `notify_upstream`, `ongoing`, `allow_sql_test_audit_link`, `is_disabled` |
 | `quality_data_product` | `definition`, `priority` |
 | `quality_domain` | `definition` |
+| `quality_alert` | `is_disabled` |
 
 Use these attributes to share an object between a platform team and the people who use the app. For
 example, the platform team sets the selection and the severities of an ownership. The owner turns the
