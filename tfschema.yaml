@@ -66,3 +66,7 @@ resources:
       - alert.is_disabled
     read_from:
       selection.query.resolver_ql: rendered_resolver_ql
+    custom_type:
+      # Semantic equality: two texts are equal if TranslateResolverQl gives
+      # the same canonical form.
+      selection.query.resolver_ql: resolverql

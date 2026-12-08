@@ -25,3 +25,5 @@ resources:
       - tags
     read_from:
       query: rendered_query
+    custom_type:
+      query: resolverql

@@ -8,10 +8,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/path"
-	"github.com/hashicorp/terraform-plugin-framework/resource"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 	"google.golang.org/grpc/codes"
@@ -139,47 +135,17 @@ func TestConfiguredUnknown(t *testing.T) {
 	}
 }
 
-func modifyPlan(state, plan tftypes.Value) (resource.ModifyPlanRequest, *resource.ModifyPlanResponse) {
-	s := schema.Schema{Attributes: map[string]schema.Attribute{
-		"id":    schema.StringAttribute{Computed: true},
-		"title": schema.StringAttribute{Required: true},
-		"nested": schema.SingleNestedAttribute{Optional: true, Attributes: map[string]schema.Attribute{
-			"name":     schema.StringAttribute{Optional: true},
-			"computed": schema.StringAttribute{Computed: true},
-		}},
-	}}
-	req := resource.ModifyPlanRequest{
-		State: tfsdk.State{Schema: s, Raw: state},
-		Plan:  tfsdk.Plan{Schema: s, Raw: plan},
+func TestIDOrNew(t *testing.T) {
+	if got := IDOrNew(types.StringValue("old")); got != "old" {
+		t.Errorf("known id = %q", got)
 	}
-	return req, &resource.ModifyPlanResponse{Plan: req.Plan}
-}
-
-func TestSetIDOnCreate(t *testing.T) {
-	ctx := context.Background()
-	null := tftypes.NewValue(testObj, nil)
-
-	req, resp := modifyPlan(null, val(tftypes.UnknownValue, "a", nil))
-	id, d := SetIDOnCreate(ctx, req, resp)
-	if d.HasError() {
-		t.Fatal(d)
-	}
-	if _, err := uuid.Parse(id); err != nil {
-		t.Fatalf("id %q is not a UUID", id)
-	}
-	var got types.String
-	resp.Plan.GetAttribute(ctx, path.Root("id"), &got)
-	if got.ValueString() != id {
-		t.Errorf("plan id = %v, want %v", got, id)
-	}
-
-	req, resp = modifyPlan(val("old", "a", nil), val("old", "b", nil))
-	if id, _ := SetIDOnCreate(ctx, req, resp); id != "old" {
-		t.Errorf("update id = %q", id)
-	}
-
-	req, resp = modifyPlan(val("old", "a", nil), null)
-	if id, d := SetIDOnCreate(ctx, req, resp); id != "" || d.HasError() || !resp.Plan.Raw.IsNull() {
-		t.Errorf("destroy: id %q, %v", id, d)
+	for _, v := range []types.String{types.StringUnknown(), types.StringNull()} {
+		got := IDOrNew(v)
+		if _, err := uuid.Parse(got); err != nil {
+			t.Errorf("IDOrNew(%v) = %q, not a UUID", v, got)
+		}
+		if again := IDOrNew(v); again == got {
+			t.Errorf("IDOrNew(%v) gave %q twice", v, got)
+		}
 	}
 }

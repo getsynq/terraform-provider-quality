@@ -73,3 +73,24 @@ func TestNamespacePlanModifier(t *testing.T) {
 		t.Errorf("destroy plan = %v", resp.PlanValue)
 	}
 }
+
+func TestReadNamespace(t *testing.T) {
+	cases := []struct {
+		name   string
+		prior  types.String
+		stored string
+		want   types.String
+	}{
+		{"stored namespace wins", types.StringValue(Namespace), "app", types.StringValue("app")},
+		{"import of an unadopted object", types.StringNull(), "", types.StringNull()},
+		{"server without namespaces", types.StringValue(Namespace), "", types.StringValue(Namespace)},
+		{"unknown prior", types.StringUnknown(), "", types.StringNull()},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := ReadNamespace(c.prior, c.stored); !got.Equal(c.want) {
+				t.Fatalf("ReadNamespace = %v, want %v", got, c.want)
+			}
+		})
+	}
+}

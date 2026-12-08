@@ -371,6 +371,9 @@ func (e *emitter) attribute(a *Attr) {
 		case KindStruct, KindValue:
 			extra = append(extra, "CustomType: "+e.q("github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes", "NormalizedType")+"{}")
 		}
+		if a.Custom != nil {
+			extra = append(extra, "CustomType: "+e.q(a.Custom.Import, a.Custom.Type)+"{}")
+		}
 	}
 
 	e.P(strconv.Quote(a.Name), ": ", e.schema(kind), "{")
@@ -466,6 +469,9 @@ func (e *emitter) defaultValue(a *Attr) string {
 
 func (e *emitter) elemType(a *Attr) string {
 	const tt = "github.com/hashicorp/terraform-plugin-framework-timetypes/timetypes"
+	if a.Custom != nil {
+		return e.q(a.Custom.Import, a.Custom.Type) + "{}"
+	}
 	switch a.Kind {
 	case KindBool:
 		return e.types("BoolType")
@@ -498,6 +504,9 @@ func (e *emitter) attrType(a *Attr) string {
 // valueType is the Go type of one attribute value of the kind.
 func (e *emitter) valueType(a *Attr) string {
 	const tt = "github.com/hashicorp/terraform-plugin-framework-timetypes/timetypes"
+	if a.Custom != nil {
+		return e.q(a.Custom.Import, a.Custom.Value)
+	}
 	switch a.Kind {
 	case KindBool:
 		return e.types("Bool")
@@ -534,6 +543,9 @@ func (e *emitter) nullValue(a *Attr) string {
 		return e.types("ListNull") + "(" + e.elemType(a) + ")"
 	case CollMap:
 		return e.types("MapNull") + "(" + e.elemType(a) + ")"
+	}
+	if a.Custom != nil {
+		return e.q(a.Custom.Import, a.Custom.Null) + "()"
 	}
 	switch a.Kind {
 	case KindBool:
@@ -629,6 +641,9 @@ func (e *emitter) toProto(a *Attr, v, p string) (string, bool) {
 // attribute value, and if the expression also returns diagnostics.
 func (e *emitter) fromProto(a *Attr, x string) (string, bool) {
 	f := a.Elem
+	if a.Custom != nil {
+		return e.q(a.Custom.Import, a.Custom.New) + "(" + x + ")", false
+	}
 	switch a.Kind {
 	case KindString:
 		return e.types("StringValue") + "(" + x + ")", false

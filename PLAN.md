@@ -140,7 +140,7 @@ Write `internal/resources/common`:
 2. The namespace guard of `AGENTS.md` § One tool for each object, with the `source` check.
 3. The plan check with `validate_only`:
    - Skip the check only if an attribute that the configuration sets is unknown. A computed attribute that is unknown does not skip it.
-   - On create, make the UUID in `ModifyPlan`, so the check and the apply send the same `id`.
+   - On create, the plan check sends its own random UUID, and `Create` makes the UUID that it writes. A UUID made in `ModifyPlan` changes when OpenTofu plans again at apply, and the apply fails.
    - If the request refers to another object (the `owner_id` or `dataproduct_id` of an ownership), read that object first. If it does not exist, or its stored namespace is not `opentofu` yet, skip the check: the same plan creates or adopts it, and the server would refuse the reference.
    - `INVALID_ARGUMENT` and `FAILED_PRECONDITION` become an error on the plan. `ABORTED` becomes an error that tells the user to refresh. `UNAVAILABLE`, `DEADLINE_EXCEEDED` and `UNIMPLEMENTED` of the field become a warning, and the plan continues.
    - If the request message has no `validate_only` field, skip the check.
@@ -148,7 +148,7 @@ Write `internal/resources/common`:
 4. A `resolverql` custom string type with semantic equality through `TranslateResolverQl`.
 5. A `NotFound` helper: a read of an object that is gone removes it from the state.
 
-### WP4 `quality_owner` and `quality_ownership`: todo
+### WP4 `quality_owner` and `quality_ownership`: done
 
 The CRUD, import and plan code of the two resources, with the tests of `AGENTS.md` § Code rules.
 
@@ -232,13 +232,22 @@ These decisions change or add to the design spec.
 | `quality_domain_member` has `domain_id` and `user_id`, both force a replace. The `id` is `<domain_id>/<user_id>`. | The member RPCs take user ids and have no roles. |
 | A create of a `quality_domain_member` for a user who is a member already fails and tells the user to import it. | Otherwise a destroy removes a membership that OpenTofu did not add. |
 | `quality_domain_member` leaves out `is_default`. | A person changes it in the app. |
+| `common.UpdatePlanned` compares the plan with the state without `etag`. If nothing else changed, the plan keeps the stored `etag`. Otherwise it plans `etag` unknown. | The framework does not mark `etag` unknown after a plan modifier, and OpenTofu changes an empty nested object in the proposed state. |
+| If a read has no `config_namespace`, the attribute keeps its prior value. | The plan converges on a server that does not store namespaces, and on an ownership, whose read message has no `config_namespace`. |
+| The namespace guard of an ownership checks the namespace of its owner. `ModifyPlan` refuses a create or update under an owner of another tool. | `Ownership` has no `config_namespace` and no `source`. The server checks ownership writes against the owner. |
+| The plan check of an ownership with a `dataproduct_id` checks only that the data product exists. | The server does not check the namespace of the data product on an ownership write. |
+| A read with no ownership `alert` gives the zero `AlertConfig`. | A null `alert` in the state planned null for its fields, and the apply failed. |
+| An ownership keeps the entity form of an id (`owner-<uuid>`) in the state if the bare id is the same. | Otherwise a configuration with that form replaces the ownership on every plan. |
+| An update or delete reads the object again for the guard, and sends the `etag` of the state. | The guard needs the stored namespace. The `etag` of the state detects a change since the last plan. |
+| `tfschema.yaml` has `custom_type`. `selection.query.resolver_ql` uses the `resolverql` type. | Its semantic equality compares the rendered texts. |
 | The fake API refuses a write with no `config_namespace` to an object that has one. | The public API sets the via `api`, so the server gives it the full write rules. |
 | A delete of an object with a `source` other than `SOURCE_SYNQ` is allowed. | The `source` check protects imports and updates only. |
 
 ## Open questions
 
-- The fake API returns only `rendered_resolver_ql` on a read of an ownership. Does the real server also return `resolver_ql`? Check it in the WP4 acceptance test.
-- Which code does the real server return for an ownership with an unknown `owner_id`? The fake returns `NOT_FOUND`.
+- The proto comments mark `resolver_ql` as write only and `rendered_resolver_ql` as read only. `TestAccOwnership` logs both fields of a real read to confirm it.
+- Which code does the real server return for an ownership with an unknown `owner_id`? The fake returns `NOT_FOUND`. A step of `TestAccOwnership` shows it.
+- An import with a `resolver_ql` that is not in the canonical form shows a `resolver_ql` change in the adoption plan. The framework does no semantic equality during a plan. The plan converges after that one apply.
 
 - The registries need the GitHub repository name `terraform-provider-<name>`. Is the name `terraform-provider-quality`, with the registry address `getsynq/quality`?
 - Does an API client with `SCOPE_USER_EDIT` count as an Admin for `BatchSetUserRoles`? Check it in the WP10 acceptance test.
