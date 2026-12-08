@@ -298,6 +298,7 @@ These decisions change or add to the design spec.
 | An ownership keeps the entity form of an id (`owner-<uuid>`) in the state if the bare id is the same. | Otherwise a configuration with that form replaces the ownership on every plan. |
 | An update or delete reads the object again for the guard, and sends the `etag` of the state. | The guard needs the stored namespace. The `etag` of the state detects a change since the last plan. |
 | `tfschema.yaml` has `custom_type`. `selection.query.resolver_ql` uses the `resolverql` type. | Its semantic equality compares the rendered texts. |
+| The semantic equality of `resolver_ql` compares the compiled `Query` of `TranslateResolverQl`, with nested AND and OR groups flattened and their parts sorted. With no compiled query, it compares `rendered_resolver_ql`. | A data product stores `with_type("table", filter=X)` and reads it back as `and(with_type("table"), X)`. The two texts have other canonical forms, but the same compiled query. |
 | CI runs the unit tests with OpenTofu and with Terraform. The acceptance tests run with OpenTofu only, every day. | The unit tests check both binaries. One binary is enough for the real API. |
 | Dependabot does not update `buf.build/gen/go/getsynq/api/*`. | The pin changes together with `buf.gen.yaml`. |
 | A data product writes its `definition` with `Upsert`. It does not call `SetDefinition` or the part RPCs. | `Upsert` carries the definition, so the plan check covers it too. |

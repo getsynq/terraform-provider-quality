@@ -119,7 +119,7 @@ user to upgrade the provider. Do not catch `UNIMPLEMENTED` in a resource.
 After an import or an apply, the next plan must show no change, except the adoption of `config_namespace` after an import. If it shows one, the read and the write
 of an attribute disagree. That is a bug in the provider. Each resource has a test for it.
 
-- A `resolver_ql` attribute has semantic equality: it compares the two texts after `TranslateResolverQl`.
+- A `resolver_ql` attribute has semantic equality: it compares the queries that `TranslateResolverQl` compiles, in a normal form. The server can read a query back in another text.
 - A value that a person can change in the app (an alert `is_disabled`, the fields of an ownership `alert`) is Optional and Computed. If the configuration does not set it, the provider sends the stored value.
 - Each update and delete sends the `etag` of the last read. A conflict (`ABORTED`) fails the apply.
 - A delete of an object that is already gone succeeds.

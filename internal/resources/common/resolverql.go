@@ -16,12 +16,14 @@ import (
 	"google.golang.org/grpc"
 )
 
-// ResolverQLTranslator renders a ResolverQL text in its canonical form. It
-// returns "" if the text has no canonical form.
+// ResolverQLTranslator returns the comparison key of a ResolverQL text. Two
+// texts with the same key select the same assets. It returns "" if the text
+// has no key.
 type ResolverQLTranslator func(ctx context.Context, text string) (string, error)
 
 // NewResolverQLTranslator returns a translator that calls TranslateResolverQl
-// of synq.queries.v1.QueriesService.
+// of synq.queries.v1.QueriesService. The key is the compiled query in a
+// normal form (resolverQLKey).
 func NewResolverQLTranslator(conn grpc.ClientConnInterface) ResolverQLTranslator {
 	qc := queriesv1grpc.NewQueriesServiceClient(conn)
 	return func(ctx context.Context, text string) (string, error) {
@@ -29,7 +31,7 @@ func NewResolverQLTranslator(conn grpc.ClientConnInterface) ResolverQLTranslator
 		if err != nil {
 			return "", err
 		}
-		return resp.GetRenderedResolverQl(), nil
+		return resolverQLKey(resp)
 	}
 }
 
@@ -58,7 +60,7 @@ func SetResolverQLTranslator(t ResolverQLTranslator) {
 	rendered = map[string]string{}
 }
 
-// renderResolverQL returns the canonical form of text, from the cache or from
+// renderResolverQL returns the key of text, from the cache or from
 // the translator.
 func renderResolverQL(ctx context.Context, text string) (string, error) {
 	translatorMu.RLock()
@@ -84,8 +86,8 @@ func renderResolverQL(ctx context.Context, text string) (string, error) {
 }
 
 // ResolverQLEqual tells if two ResolverQL texts select the same assets: equal
-// texts, or equal canonical forms. If the translation fails, or a text has no
-// canonical form, it compares the plain texts.
+// texts, or equal keys of the translator. If the translation fails, or a text has no
+// key, it compares the plain texts.
 func ResolverQLEqual(ctx context.Context, a, b string) bool {
 	if a == b {
 		return true
@@ -161,7 +163,7 @@ func (v ResolverQLValue) Equal(o attr.Value) bool {
 
 func (ResolverQLValue) Type(context.Context) attr.Type { return ResolverQLType{} }
 
-// StringSemanticEquals compares the canonical forms. It never adds an error:
+// StringSemanticEquals compares the keys of the translator. It never adds an error:
 // if the translation fails, the values compare as plain strings.
 func (v ResolverQLValue) StringSemanticEquals(ctx context.Context, newValuable basetypes.StringValuable) (bool, diag.Diagnostics) {
 	nv, ok := newValuable.(ResolverQLValue)
