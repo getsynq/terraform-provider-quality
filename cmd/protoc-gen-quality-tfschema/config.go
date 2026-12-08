@@ -55,6 +55,11 @@ type ResourceConfig struct {
 	// example `selection.query.resolver_ql: resolverql`. See customTypes in
 	// build.go for the names. The attribute must be a single string.
 	CustomType map[string]string `yaml:"custom_type"`
+	// Description maps a path to the text that replaces the proto field
+	// comment as the attribute description. Use it only if the comment tells
+	// the user something that is wrong for the provider. The generator still
+	// adds the known enum values and the oneof rule.
+	Description map[string]string `yaml:"description"`
 }
 
 // PackageName returns the Go package of the resource.

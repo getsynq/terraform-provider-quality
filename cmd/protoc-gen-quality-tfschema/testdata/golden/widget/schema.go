@@ -73,7 +73,7 @@ func Schema() schema.Schema {
 				Computed:    true,
 			},
 			"parent_id": schema.StringAttribute{
-				Description:   "Id of the parent widget.",
+				Description:   "The id of the parent widget. Get it from the `id` of another widget.",
 				Required:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
