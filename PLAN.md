@@ -160,7 +160,7 @@ The CRUD, import and plan code of the two resources, with the tests of `AGENTS.m
 - The refusal for an owner needs A1. The refusal for an ownership needs A3: until then, the ownership resource reads its owner and refuses if the owner has another namespace.
 - Examples in `examples/resources/quality_owner/` and `examples/resources/quality_ownership/`, with an import example.
 
-### WP5 Data sources `quality_user` and `quality_entity`: todo
+### WP5 Data sources `quality_user` and `quality_entity`: done
 
 - `quality_user`: by `email`. If the response has no user, fail with an error that names the email.
 - `quality_entity`: by `path`, or by database coordinates. Send `check_existence = true`. If the asset does not exist, fail.
@@ -217,6 +217,8 @@ These decisions change or add to the design spec.
 | The `resolver_ql` semantic equality gets its client from a package-level hook that `Configure` sets. | The framework gives the equality check no provider data. OpenTofu starts one provider process for each provider configuration. |
 | If `TranslateResolverQl` fails, the equality check compares the plain texts and logs at debug level. | A plan must not fail or warn because of a lookup for a diff. |
 | The plan check makes an error of every gRPC code that § WP3 does not name. | The apply fails with the same code. |
+| `quality_entity` has one nested attribute for each identifier arm, except `monitor`, `dataproduct`, `saved_view` and `sql_mesh_audit`. The resolved path goes to `resolved_path`. | A configured `path` must not change in the state. The left out arms are not assets. |
+| `quality_user` leaves out `etag`, `membership_etag` and `last_login_at`. | They are not useful in HCL, and `last_login_at` changes on every sign-in. |
 | The fake API refuses a write with no `config_namespace` to an object that has one. | The public API sets the via `api`, so the server gives it the full write rules. |
 | A delete of an object with a `source` other than `SOURCE_SYNQ` is allowed. | The `source` check protects imports and updates only. |
 
