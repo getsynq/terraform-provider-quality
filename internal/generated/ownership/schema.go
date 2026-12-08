@@ -12,6 +12,7 @@ import (
 	alertsv1 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/alerts/v1"
 	ownersv1 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/owners/v1"
 	synqv1 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/v1"
+	"github.com/getsynq/terraform-provider-quality/internal/resources/common"
 	"github.com/getsynq/terraform-provider-quality/internal/tfproto"
 	"github.com/hashicorp/terraform-plugin-framework-validators/objectvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
@@ -146,6 +147,7 @@ func OwnershipQueryAttributes() map[string]schema.Attribute {
 			Description: "WRITE (option A). The query in resolver query language.",
 			Optional:    true,
 			Computed:    true,
+			CustomType:  common.ResolverQLType{},
 			Default:     stringdefault.StaticString(""),
 		},
 	}
@@ -153,15 +155,15 @@ func OwnershipQueryAttributes() map[string]schema.Attribute {
 
 // OwnershipQueryModel is the model of synq.owners.v1.OwnershipQuery.
 type OwnershipQueryModel struct {
-	Name       types.String `tfsdk:"name"`
-	ResolverQl types.String `tfsdk:"resolver_ql"`
+	Name       types.String           `tfsdk:"name"`
+	ResolverQl common.ResolverQLValue `tfsdk:"resolver_ql"`
 }
 
 // AttrTypes returns the attribute types of OwnershipQueryModel.
 func (OwnershipQueryModel) AttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
 		"name":        types.StringType,
-		"resolver_ql": types.StringType,
+		"resolver_ql": common.ResolverQLType{},
 	}
 }
 
@@ -183,7 +185,7 @@ func (m OwnershipQueryModel) ToProto(ctx context.Context, p path.Path) (*ownersv
 func (m *OwnershipQueryModel) FromProto(ctx context.Context, msg *ownersv1.OwnershipQuery) diag.Diagnostics {
 	var diags diag.Diagnostics
 	m.Name = types.StringValue(msg.GetName())
-	m.ResolverQl = types.StringValue(msg.GetRenderedResolverQl())
+	m.ResolverQl = common.NewResolverQLValue(msg.GetRenderedResolverQl())
 	return diags
 }
 

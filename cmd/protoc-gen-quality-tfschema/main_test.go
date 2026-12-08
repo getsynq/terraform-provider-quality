@@ -136,6 +136,21 @@ func TestErrors(t *testing.T) {
 			wantErr: "upsert message quality.test.v1.Nothing does not exist",
 		},
 		{
+			name:    "unknown custom type",
+			edit:    func(s string) string { return strings.Replace(s, "query: resolverql", "query: nothing", 1) },
+			wantErr: `custom_type: query: the generator does not know the custom type "nothing"`,
+		},
+		{
+			name:    "custom type of an attribute that is not a string",
+			edit:    func(s string) string { return strings.Replace(s, "query: resolverql", "tags: resolverql", 1) },
+			wantErr: "custom_type: tags: the attribute is not a single string",
+		},
+		{
+			name:    "custom type of a path that does not exist",
+			edit:    func(s string) string { return strings.Replace(s, "query: resolverql", "nothing: resolverql", 1) },
+			wantErr: "these paths do not exist: custom_type: nothing",
+		},
+		{
 			name:    "unknown key",
 			edit:    func(s string) string { return s + "    unknown_key: []\n" },
 			wantErr: "field unknown_key not found",

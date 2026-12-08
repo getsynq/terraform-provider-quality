@@ -51,6 +51,10 @@ type ResourceConfig struct {
 	// value, for example `selection.query.resolver_ql: rendered_resolver_ql`.
 	// That read field is then not an attribute.
 	ReadFrom map[string]string `yaml:"read_from"`
+	// CustomType maps a path to the name of a custom attribute type, for
+	// example `selection.query.resolver_ql: resolverql`. See customTypes in
+	// build.go for the names. The attribute must be a single string.
+	CustomType map[string]string `yaml:"custom_type"`
 }
 
 // PackageName returns the Go package of the resource.

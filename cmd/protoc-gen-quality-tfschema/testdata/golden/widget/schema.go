@@ -10,6 +10,7 @@ import (
 	"context"
 
 	"github.com/getsynq/terraform-provider-quality/cmd/protoc-gen-quality-tfschema/testdata/testpb"
+	"github.com/getsynq/terraform-provider-quality/internal/resources/common"
 	"github.com/getsynq/terraform-provider-quality/internal/tfproto"
 	"github.com/hashicorp/terraform-plugin-framework-jsontypes/jsontypes"
 	"github.com/hashicorp/terraform-plugin-framework-timetypes/timetypes"
@@ -64,6 +65,7 @@ func Schema() schema.Schema {
 				Description: "The query, in any form.",
 				Optional:    true,
 				Computed:    true,
+				CustomType:  common.ResolverQLType{},
 				Default:     stringdefault.StaticString(""),
 			},
 			"etag": schema.StringAttribute{
@@ -86,14 +88,14 @@ func Schema() schema.Schema {
 
 // Model is the state and the plan of quality_widget.
 type Model struct {
-	Id       types.String `tfsdk:"id"`
-	Name     types.String `tfsdk:"name"`
-	Tags     types.List   `tfsdk:"tags"`
-	Kitchen  types.Object `tfsdk:"kitchen"`
-	Query    types.String `tfsdk:"query"`
-	Etag     types.String `tfsdk:"etag"`
-	ParentId types.String `tfsdk:"parent_id"`
-	EntityId types.String `tfsdk:"entity_id"`
+	Id       types.String           `tfsdk:"id"`
+	Name     types.String           `tfsdk:"name"`
+	Tags     types.List             `tfsdk:"tags"`
+	Kitchen  types.Object           `tfsdk:"kitchen"`
+	Query    common.ResolverQLValue `tfsdk:"query"`
+	Etag     types.String           `tfsdk:"etag"`
+	ParentId types.String           `tfsdk:"parent_id"`
+	EntityId types.String           `tfsdk:"entity_id"`
 }
 
 // ToProto converts the model to the upsert message. It does not set a
@@ -154,7 +156,7 @@ func (m *Model) FromProto(ctx context.Context, msg *testpb.Widget) diag.Diagnost
 		diags.Append(d...)
 		m.Kitchen = v
 	}
-	m.Query = types.StringValue(msg.GetRenderedQuery())
+	m.Query = common.NewResolverQLValue(msg.GetRenderedQuery())
 	m.Etag = types.StringValue(msg.GetEtag())
 	m.ParentId = types.StringValue(msg.GetParentId())
 	m.EntityId = types.StringValue(msg.GetEntityId())

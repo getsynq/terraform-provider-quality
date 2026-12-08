@@ -90,6 +90,31 @@ type Attr struct {
 	Read  *Side
 
 	Group *Group
+
+	// Custom is the custom type of a string attribute, or nil.
+	Custom *CustomType
+}
+
+// CustomType is a custom string type of the framework. The value type has
+// the methods of basetypes.StringValue.
+type CustomType struct {
+	// Import is the Go import path of the package of the type.
+	Import string
+	// Type is the attr.Type, Value the attr.Value, New the constructor of a
+	// known value from a string, Null the constructor of a null value.
+	Type, Value, New, Null string
+}
+
+// customTypes are the names that the custom_type key of tfschema.yaml accepts.
+var customTypes = map[string]*CustomType{
+	// resolverql compares two ResolverQL texts by their canonical form.
+	"resolverql": {
+		Import: "github.com/getsynq/terraform-provider-quality/internal/resources/common",
+		Type:   "ResolverQLType",
+		Value:  "ResolverQLValue",
+		New:    "NewResolverQLValue",
+		Null:   "NewResolverQLNull",
+	},
 }
 
 // Object is a message with its attributes. The root object of a resource has
@@ -117,6 +142,8 @@ type builder struct {
 	exclude, computed, useState, required, replace, optComp, flatten *pathSet
 	readFrom                                                         map[string]string
 	readFromUsed                                                     map[string]bool
+	customType                                                       map[string]string
+	customTypeUsed                                                   map[string]bool
 
 	objects map[protoreflect.FullName]*Object
 	paths   map[protoreflect.FullName]string
@@ -136,19 +163,21 @@ func BuildResource(msgs map[protoreflect.FullName]*protogen.Message, rc Resource
 		return nil, fmt.Errorf("%s: read message %s does not exist", rc.Name, rc.Read)
 	}
 	b := &builder{
-		msgs:         msgs,
-		exclude:      newPathSet("exclude", rc.Exclude),
-		computed:     newPathSet("computed", rc.Computed),
-		useState:     newPathSet("use_state_for_unknown", rc.UseStateForUnknown),
-		required:     newPathSet("required", rc.Required),
-		replace:      newPathSet("force_replace", rc.ForceReplace),
-		optComp:      newPathSet("optional_computed", rc.OptionalComputed),
-		flatten:      newPathSet("flatten", rc.Flatten),
-		readFrom:     rc.ReadFrom,
-		readFromUsed: map[string]bool{},
-		objects:      map[protoreflect.FullName]*Object{},
-		paths:        map[protoreflect.FullName]string{},
-		names:        map[string]protoreflect.FullName{},
+		msgs:           msgs,
+		exclude:        newPathSet("exclude", rc.Exclude),
+		computed:       newPathSet("computed", rc.Computed),
+		useState:       newPathSet("use_state_for_unknown", rc.UseStateForUnknown),
+		required:       newPathSet("required", rc.Required),
+		replace:        newPathSet("force_replace", rc.ForceReplace),
+		optComp:        newPathSet("optional_computed", rc.OptionalComputed),
+		flatten:        newPathSet("flatten", rc.Flatten),
+		readFrom:       rc.ReadFrom,
+		readFromUsed:   map[string]bool{},
+		customType:     rc.CustomType,
+		customTypeUsed: map[string]bool{},
+		objects:        map[protoreflect.FullName]*Object{},
+		paths:          map[protoreflect.FullName]string{},
+		names:          map[string]protoreflect.FullName{},
 	}
 	root := &Object{Write: write, Read: read, Desc: protoschema.Comment(string(read.Comments.Leading), string(read.Comments.Trailing))}
 	b.stack = []protoreflect.FullName{write.Desc.FullName(), read.Desc.FullName()}
@@ -163,6 +192,11 @@ func BuildResource(msgs map[protoreflect.FullName]*protogen.Message, rc Resource
 	for p := range b.readFrom {
 		if !b.readFromUsed[p] {
 			unused = append(unused, "read_from: "+p)
+		}
+	}
+	for p := range b.customType {
+		if !b.customTypeUsed[p] {
+			unused = append(unused, "custom_type: "+p)
 		}
 	}
 	if len(unused) > 0 {
@@ -386,6 +420,17 @@ func (b *builder) finishAttr(a *Attr) error {
 	if useState && !a.Computed {
 		return fmt.Errorf("use_state_for_unknown: %s: the attribute is not computed", p)
 	}
+	if name, ok := b.customType[p]; ok {
+		b.customTypeUsed[p] = true
+		ct, known := customTypes[name]
+		if !known {
+			return fmt.Errorf("custom_type: %s: the generator does not know the custom type %q", p, name)
+		}
+		if a.Kind != KindString || a.Coll != CollNone {
+			return fmt.Errorf("custom_type: %s: the attribute is not a single string", p)
+		}
+		a.Custom = ct
+	}
 	return nil
 }
 
@@ -538,6 +583,9 @@ func objectSig(o *Object) string {
 			a.Required, a.Optional, a.Computed, a.Default, a.UseState, a.Replace, a.ZeroIsNull)
 		if a.Read != nil {
 			fmt.Fprintf(&sb, "r=%s;", a.Read.Field.Desc.Name())
+		}
+		if a.Custom != nil {
+			fmt.Fprintf(&sb, "c=%s;", a.Custom.Type)
 		}
 		if a.Object != nil {
 			sb.WriteString("{" + objectSig(a.Object) + "}")
