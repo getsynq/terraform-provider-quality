@@ -1,0 +1,80 @@
+# Builds the provider and runs the unit tests with OpenTofu and with Terraform.
+# Checks that the generated files and the API pin are up to date.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: test (${{ matrix.cli }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        cli: [opentofu, terraform]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - if: matrix.cli == 'opentofu'
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_wrapper: false
+      - if: matrix.cli == 'terraform'
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+      # The unit tests use the binary in TF_ACC_TERRAFORM_PATH. Set it, so that
+      # a Terraform binary of the runner image is not used in the OpenTofu job.
+      - name: Select the CLI for the tests
+        env:
+          CLI: ${{ matrix.cli }}
+        run: |
+          if [ "$CLI" = "opentofu" ]; then bin=tofu; else bin=terraform; fi
+          echo "TF_ACC_TERRAFORM_PATH=$(command -v "$bin")" >> "$GITHUB_ENV"
+          "$bin" version
+      - run: make build vet test
+
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Check the API pin
+        run: ./scripts/check-api-pin.sh
+      - name: Check the format
+        run: |
+          files=$(gofmt -l .)
+          if [ -n "$files" ]; then
+            echo "These files need gofmt:"
+            echo "$files"
+            exit 1
+          fi
+      # tfplugindocs downloads Terraform itself if it is not in PATH.
+      - run: make generate
+      - name: Check that the generated files are committed
+        run: |
+          git add --all --intent-to-add
+          if ! git diff --exit-code; then
+            echo "Run 'make generate' and commit the result."
+            exit 1
+          fi
