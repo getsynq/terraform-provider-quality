@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/getsynq/terraform-provider-quality/internal/client"
+	"github.com/getsynq/terraform-provider-quality/internal/resources/common"
 )
 
 var _ provider.Provider = (*qualityProvider)(nil)
@@ -82,8 +83,7 @@ func (p *qualityProvider) Configure(ctx context.Context, req provider.ConfigureR
 		return
 	}
 	if p.client != nil {
-		resp.ResourceData = p.client
-		resp.DataSourceData = p.client
+		setData(resp, p.client)
 		return
 	}
 
@@ -111,6 +111,12 @@ func (p *qualityProvider) Configure(ctx context.Context, req provider.ConfigureR
 		resp.Diagnostics.AddError("Cannot configure the Coalesce Quality provider", err.Error())
 		return
 	}
+	setData(resp, c)
+}
+
+// setData gives the client to the resources and data sources, and to the resolver_ql equality check.
+func setData(resp *provider.ConfigureResponse, c *client.Client) {
+	common.SetResolverQLTranslator(common.NewResolverQLTranslator(c.Conn))
 	resp.ResourceData = c
 	resp.DataSourceData = c
 }

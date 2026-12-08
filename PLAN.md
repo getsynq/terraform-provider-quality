@@ -119,7 +119,7 @@ Write the generator that makes the resource schemas from the protos.
 
 Done when `make generate` writes the schema of `quality_owner` and `quality_ownership` and the golden tests pass.
 
-### WP2 Fake API: todo
+### WP2 Fake API: done
 
 Write `internal/fakeapi`, an in-memory gRPC server on `bufconn` for unit tests. It implements the RPCs of
 § Resources and data sources and `synq.queries.v1.QueriesService.TranslateResolverQl`. It copies the API
@@ -217,9 +217,13 @@ These decisions change or add to the design spec.
 | The `resolver_ql` semantic equality gets its client from a package-level hook that `Configure` sets. | The framework gives the equality check no provider data. OpenTofu starts one provider process for each provider configuration. |
 | If `TranslateResolverQl` fails, the equality check compares the plain texts and logs at debug level. | A plan must not fail or warn because of a lookup for a diff. |
 | The plan check makes an error of every gRPC code that § WP3 does not name. | The apply fails with the same code. |
+| The fake API refuses a write with no `config_namespace` to an object that has one. | The public API sets the via `api`, so the server gives it the full write rules. |
 | A delete of an object with a `source` other than `SOURCE_SYNQ` is allowed. | The `source` check protects imports and updates only. |
 
 ## Open questions
+
+- The fake API returns only `rendered_resolver_ql` on a read of an ownership. Does the real server also return `resolver_ql`? Check it in the WP4 acceptance test.
+- Which code does the real server return for an ownership with an unknown `owner_id`? The fake returns `NOT_FOUND`.
 
 - The registries need the GitHub repository name `terraform-provider-<name>`. Is the name `terraform-provider-quality`, with the registry address `getsynq/quality`?
 - Does an API client with `SCOPE_USER_EDIT` count as an Admin for `BatchSetUserRoles`? Check it in the WP10 acceptance test.
