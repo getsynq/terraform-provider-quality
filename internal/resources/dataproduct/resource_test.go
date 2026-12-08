@@ -677,6 +677,28 @@ func TestAccDataProduct(t *testing.T) {
 	})
 }
 
+// TestAccDataProductFilter uses a query with a filter argument. The server
+// stores it in another form, and the plan must still converge.
+func TestAccDataProductFilter(t *testing.T) {
+	qacctest.PreCheckAcc(t, "QUALITY_CLIENT_ID", "QUALITY_CLIENT_SECRET")
+	extra := `
+  definition = {
+    parts = [
+      { query = { resolver_ql = "with_type(\"table\", filter=with_platform(\"snowflake\"))" } },
+    ]
+  }`
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: qacctest.AccFactories(),
+		CheckDestroy:             checkAccDestroyed,
+		Steps: []resource.TestStep{{
+			Config: config("tf-acc-"+acctest.RandString(10), extra),
+			ConfigPlanChecks: resource.ConfigPlanChecks{
+				PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+			},
+		}},
+	})
+}
+
 func checkAccDestroyed(s *terraform.State) error {
 	c, err := accClient()
 	if err != nil {
