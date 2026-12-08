@@ -9,6 +9,14 @@ The registry docs are on the
 [OpenTofu registry](https://search.opentofu.org/provider/getsynq/quality/latest) and on the
 [Terraform registry](https://registry.terraform.io/providers/getsynq/quality/latest/docs).
 
+## Guides
+
+- [Getting started](docs/guides/getting-started.md): create an API client and a first owner.
+- [Importing objects](docs/guides/importing.md): manage objects that exist in the app.
+- [Working with other tools](docs/guides/working-with-other-tools.md): edits in the app, the config namespace and concurrent edits.
+- [Asset selection](docs/guides/asset-selection.md): select the assets of an ownership or a data product.
+- [Upgrading the provider](docs/guides/upgrading.md): version constraints and upgrades.
+
 ## Install
 
 Add the provider to `required_providers`, then run `tofu init` or `terraform init`.

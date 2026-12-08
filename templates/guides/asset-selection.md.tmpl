@@ -1,0 +1,141 @@
+---
+page_title: "Asset selection"
+description: |-
+  How to select the assets of an ownership or a data product: folders, connections, types, annotations, marks, lineage and pinned assets.
+---
+
+# Asset selection
+
+An asset is a table, a view, a dbt model, a dashboard and so on. An ownership and a data product select
+a set of assets. This guide tells how to write a selection that stays correct when the assets change.
+
+## How a selection works
+
+A selection is a `resolver_ql` text, for example `with_type("table")`. These attributes take one:
+
+- `selection.query.resolver_ql` of a `quality_ownership`.
+- `definition.parts[*].query.resolver_ql` of a `quality_data_product`.
+
+The API stores the text. The server evaluates the selection each time that it uses it, for example
+when it routes an alert. A new asset that matches the selection joins it automatically. An asset that
+no longer matches leaves it.
+
+The API stores a selection in a canonical form, which can be different from the text that you write.
+The provider compares the canonical forms of the two texts. If they are equal, the plan shows no change.
+
+In HCL, write each `"` in the text as `\"`. To put one selection in another, use the `format` function.
+
+## Select by rules, not by lists
+
+Use the first kind of selection that does what you need:
+
+1. A folder rule with `deep = true`: all the assets in a schema, a database, a dbt project or a
+   connection. New tables in the folder join the selection.
+2. A folder rule together with a type, an annotation or a mark: for example the dbt models of a
+   project, or the tables of a schema that are not deprecated.
+3. Pinned assets: a list of single assets. Use it last. A pinned list is a snapshot. A new table does
+   not join it. If a pinned table is dropped or renamed, it leaves the selection, and nothing tells you.
+
+## Do not type an opaque id
+
+Folders, connections and assets have opaque ids. Do not type an id, and do not build one from parts.
+The form of an id can change. Get each id and each selection text from a data source or a resource:
+
+| Source | Gives |
+|---|---|
+| `quality_folder` | The `resolver_ql` of the assets in a folder, by the folder names or by an asset in the folder. |
+| `quality_connection` | The `resolver_ql` of the assets of a connection, by the title of the connection. |
+| `quality_entity` | The `id` and the `resolver_ql` of one asset, by its SQL name or its coordinates. |
+| `quality_entities` | The `ids` and the `resolver_ql` of many assets, by their SQL names. |
+| `quality_data_product` | The `id` of a data product, for `selection.dataproduct_id` of an ownership. |
+
+`in_folder("finance")` with a folder name in quotes is not a valid selection. The API refuses it. Use
+the `resolver_ql` of `quality_folder`.
+
+## Examples
+
+The examples use this owner:
+
+{{ tffile "examples/guides/asset-selection/owner.tf" }}
+
+### A schema or a database
+
+`full_name` is the list of the folder names from the top, as the catalog of the app shows them. For a
+warehouse, this is the connection, the database and the schema. `folder_of` finds the folder of a table
+that you know by its SQL name. `level` tells which folder above the table: for example `schema` or
+`database`.
+
+{{ tffile "examples/guides/asset-selection/folder.tf" }}
+
+### The dbt models of a project
+
+`and` selects the assets that match each of its arguments.
+
+{{ tffile "examples/guides/asset-selection/folder_type.tf" }}
+
+### A connection
+
+{{ tffile "examples/guides/asset-selection/connection.tf" }}
+
+### An annotation, a mark, a platform, a type or a column
+
+These selections need no lookup.
+
+{{ tffile "examples/guides/asset-selection/metadata.tf" }}
+
+The names in a selection (types, traits, platforms and mark kinds) come from the selection grammar of
+the API. If a name is not in the grammar, the API refuses the selection.
+
+### Upstream and downstream
+
+`upstream_of` selects the assets that feed the assets of its argument. `downstream_of` selects the
+assets that use them.
+
+{{ tffile "examples/guides/asset-selection/lineage.tf" }}
+
+### Pinned assets
+
+A part with `entity_id` pins one asset in a data product. To pin many assets, use the `resolver_ql` of
+`quality_entities`. The selection then has one part for the full list.
+
+{{ tffile "examples/guides/asset-selection/pinned.tf" }}
+
+### All the assets of a data product
+
+An ownership can select a data product in place of a `resolver_ql`. Use this if a data product
+describes the assets already.
+
+{{ tffile "examples/guides/asset-selection/dataproduct.tf" }}
+
+### A warehouse without the tables of dbt
+
+`except(a, b)` selects the assets of `a` that are not in `b`.
+
+{{ tffile "examples/guides/asset-selection/except.tf" }}
+
+## One asset in more than one system
+
+The API joins the records of one asset from more than one system into one identity group. For example,
+a dbt model and the table that it builds are one asset. Thus:
+
+- A selection that matches the dbt model can also cover its table. Two ownerships, one by dbt project
+  and one by warehouse schema, can select the same asset.
+- `identities_of(x)` selects the other records of the assets of `x`, for example the tables of the dbt
+  models. Use it with `except`, as the last example shows.
+- The `identity_entity_ids` attribute of `quality_entity` lists the entity ids of the identity group.
+
+## An empty selection
+
+A selection that matches no assets is valid. The API accepts it. If the `resolver_ql` of an ownership
+or a data product matches no assets, the plan shows a warning. Usually a folder name or a title in the
+configuration is wrong.
+
+To get a warning in each plan if a lookup finds fewer assets than you expect, add a `check` block:
+
+{{ tffile "examples/guides/asset-selection/check.tf" }}
+
+## Do not select by name
+
+`with_name("orders")` is a search for a part of a name. It matches `orders`, `orders_archive` and
+`customer_orders`, and it matches each new asset with such a name. Use it to search in the app. To
+select one table, use `quality_entity`. To select a group of tables, use a folder.
