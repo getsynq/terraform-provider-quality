@@ -144,6 +144,7 @@ Write `internal/resources/common`:
 3. The plan check with `validate_only`:
    - Skip the check only if an attribute that the configuration sets is unknown. A computed attribute that is unknown does not skip it.
    - On create, make the UUID in `ModifyPlan`, so the check and the apply send the same `id`.
+   - If the request refers to another object (the `owner_id` or `dataproduct_id` of an ownership), read that object first. If it does not exist, or its stored namespace is not `opentofu` yet, skip the check: the same plan creates or adopts it, and the server would refuse the reference.
    - `INVALID_ARGUMENT` and `FAILED_PRECONDITION` become an error on the plan. `ABORTED` becomes an error that tells the user to refresh. `UNAVAILABLE`, `DEADLINE_EXCEEDED` and `UNIMPLEMENTED` of the field become a warning, and the plan continues.
    - If the request message has no `validate_only` field, skip the check.
    - A server that does not know `validate_only` ignores it and writes the object. So send it only if `internal/client` enables it for that RPC. Enable it in the provider release after the server change runs in every region.
