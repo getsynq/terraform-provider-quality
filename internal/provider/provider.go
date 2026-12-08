@@ -23,8 +23,19 @@ func New(version string) func() provider.Provider {
 	}
 }
 
+// NewWithClient returns a provider factory whose provider uses c and ignores
+// the target and the credentials of the provider block and the environment.
+// Unit tests use it with the client of fakeapi.Start.
+func NewWithClient(version string, c *client.Client) func() provider.Provider {
+	return func() provider.Provider {
+		return &qualityProvider{version: version, client: c}
+	}
+}
+
 type qualityProvider struct {
 	version string
+	// client is set only by NewWithClient.
+	client *client.Client
 }
 
 type providerModel struct {
@@ -68,6 +79,11 @@ func (p *qualityProvider) Configure(ctx context.Context, req provider.ConfigureR
 	var cfg providerModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &cfg)...)
 	if resp.Diagnostics.HasError() {
+		return
+	}
+	if p.client != nil {
+		resp.ResourceData = p.client
+		resp.DataSourceData = p.client
 		return
 	}
 

@@ -6,6 +6,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"net"
 	"strings"
 
 	qualityoauth "github.com/getsynq/quality-oauth-go"
@@ -82,6 +83,29 @@ func New(ctx context.Context, cfg Config) (*Client, error) {
 	}
 	return &Client{Conn: conn, Target: target}, nil
 }
+
+// Dialer opens the network connection for a call of NewWithDialer, for
+// example the Dial method of a bufconn listener.
+type Dialer func(ctx context.Context, addr string) (net.Conn, error)
+
+// NewWithDialer opens a connection with no TLS and no credentials through
+// dialer. Only tests use it, with the in-process fake API of internal/fakeapi.
+// The connection has the same interceptors as the connection of New.
+func NewWithDialer(dialer Dialer, userAgent string) (*Client, error) {
+	conn, err := grpc.NewClient("passthrough:///fakeapi",
+		grpc.WithUserAgent(userAgent),
+		grpc.WithContextDialer(dialer),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithChainUnaryInterceptor(unimplementedInterceptor),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("connect through the dialer: %w", err)
+	}
+	return &Client{Conn: conn}, nil
+}
+
+// Close closes the connection.
+func (c *Client) Close() error { return c.Conn.Close() }
 
 // resolveTarget never reads the credential store of the browser login: a plan on a
 // laptop must not go to the region of the last browser login.
