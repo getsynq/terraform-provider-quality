@@ -5,6 +5,8 @@ package acctest
 import (
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
@@ -18,8 +20,10 @@ import (
 //
 // If Terraform is not installed and TF_ACC_TERRAFORM_PATH is not set, the
 // tests use the OpenTofu binary on PATH. OpenTofu refuses the default
-// provider namespace of terraform-plugin-testing, so Main sets
-// TF_ACC_PROVIDER_NAMESPACE if it is not set.
+// provider address of terraform-plugin-testing, so Main sets
+// TF_ACC_PROVIDER_NAMESPACE and, for OpenTofu, TF_ACC_PROVIDER_HOST if they are
+// not set. A configuration with no required_providers block, for example an
+// import block, then finds the provider at the same address.
 func Main(m *testing.M) {
 	if os.Getenv("TF_ACC_TERRAFORM_PATH") == "" {
 		if _, err := exec.LookPath("terraform"); err != nil {
@@ -29,7 +33,10 @@ func Main(m *testing.M) {
 		}
 	}
 	if os.Getenv("TF_ACC_PROVIDER_NAMESPACE") == "" {
-		_ = os.Setenv("TF_ACC_PROVIDER_NAMESPACE", "getsynq")
+		_ = os.Setenv("TF_ACC_PROVIDER_NAMESPACE", "hashicorp")
+	}
+	if os.Getenv("TF_ACC_PROVIDER_HOST") == "" && strings.Contains(filepath.Base(os.Getenv("TF_ACC_TERRAFORM_PATH")), "tofu") {
+		_ = os.Setenv("TF_ACC_PROVIDER_HOST", "registry.opentofu.org")
 	}
 	os.Exit(m.Run())
 }

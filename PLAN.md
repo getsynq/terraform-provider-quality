@@ -186,7 +186,7 @@ The CRUD, import and plan code of the two resources, with the tests of `AGENTS.m
 - `is_disabled` is Optional and Computed.
 - A delete that returns `NOT_FOUND` succeeds.
 
-### WP10 `quality_user` resource: todo
+### WP10 `quality_user` resource: done
 
 - Attributes: `email`, `roles` (a set of role names), `first_name`, `last_name`. The `id` is the user UUID.
 - Create and update send `BatchSetUserRoles` with one entry. The plan check sends it with `dry_run`.
@@ -219,6 +219,12 @@ These decisions change or add to the design spec.
 | The plan check makes an error of every gRPC code that § WP3 does not name. | The apply fails with the same code. |
 | `quality_entity` has one nested attribute for each identifier arm, except `monitor`, `dataproduct`, `saved_view` and `sql_mesh_audit`. The resolved path goes to `resolved_path`. | A configured `path` must not change in the state. The left out arms are not assets. |
 | `quality_user` leaves out `etag`, `membership_etag` and `last_login_at`. | They are not useful in HCL, and `last_login_at` changes on every sign-in. |
+| `tofu import` of a `quality_user` takes the email. The `id` stays the user UUID. | `GetByEmail` is the only read that returns workspace members only. |
+| The `first_name` and `last_name` of a `quality_user` are computed only. | `BatchSetUserRoles` ignores the names of a user that exists, so a configured name would show a change on every plan. |
+| A create of a `quality_user` whose email is a member already fails and tells the user to import it. | Otherwise a destroy removes the roles of a member that OpenTofu did not add. |
+| A delete of a `quality_user` removes every stored role, also the roles added in the app. | A destroy must take the user out of the workspace. |
+| `quality_user` sends no `etag` and has no `config_namespace`. | The user RPCs have no such fields. |
+| The unit tests run with OpenTofu or Terraform at the provider address `hashicorp/quality`, on `registry.opentofu.org` for OpenTofu. | A test configuration with no `required_providers` block, for example an `import` block, finds the provider there. |
 | The fake API refuses a write with no `config_namespace` to an object that has one. | The public API sets the via `api`, so the server gives it the full write rules. |
 | A delete of an object with a `source` other than `SOURCE_SYNQ` is allowed. | The `source` check protects imports and updates only. |
 

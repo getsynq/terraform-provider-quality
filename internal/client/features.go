@@ -1,6 +1,9 @@
 package client
 
-import "buf.build/gen/go/getsynq/api/grpc/go/synq/owners/v1/ownersv1grpc"
+import (
+	"buf.build/gen/go/getsynq/api/grpc/go/synq/owners/v1/ownersv1grpc"
+	"buf.build/gen/go/getsynq/api/grpc/go/synq/users/v1/usersv1grpc"
+)
 
 // validateOnly lists the RPCs that get validate_only = true in the plan check.
 //
@@ -11,6 +14,8 @@ import "buf.build/gen/go/getsynq/api/grpc/go/synq/owners/v1/ownersv1grpc"
 var validateOnly = map[string]bool{
 	ownersv1grpc.OwnersService_UpsertOwner_FullMethodName:     false,
 	ownersv1grpc.OwnersService_UpsertOwnership_FullMethodName: false,
+	// dry_run is an old field of BatchSetUserRoles. Every server knows it.
+	usersv1grpc.UsersService_BatchSetUserRoles_FullMethodName: true,
 }
 
 // ValidateOnlyEnabled tells if the plan check can send the RPC with
