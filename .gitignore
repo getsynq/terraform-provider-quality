@@ -1,0 +1,9 @@
+/terraform-provider-quality
+/dist/
+*.test
+.DS_Store
+.terraform/
+.terraform.lock.hcl
+terraform.tfstate*
+*.tfvars
+.env

@@ -1,0 +1,210 @@
+# PLAN.md
+
+This file is the plan for the first releases of the Coalesce Quality provider. It lists the work
+packages, their order, what blocks them and their state. Read `AGENTS.md` first for the rules.
+
+Update this file in the same PR as the work: set the state of the package and add each decision to
+§ Decisions.
+
+## Goal
+
+A platform team that keeps its platform in OpenTofu manages Coalesce Quality in the same code:
+owners and alert routing first, then data products, domains, alerts and workspace users.
+
+```hcl
+provider "quality" {
+  region = "eu"
+}
+
+data "quality_user" "alice" {
+  email = "alice@example.com"
+}
+
+resource "quality_owner" "finance" {
+  title = "Finance analytics"
+  contacts = {
+    contacts = [
+      { slack = { channel = "#finance-data" } },
+      { users = { user_emails = [data.quality_user.alice.email] } },
+    ]
+  }
+}
+
+resource "quality_ownership" "finance_marts" {
+  owner_id = quality_owner.finance.id
+  selection = {
+    query = {
+      name        = "Finance marts"
+      resolver_ql = "in_folder(\"finance\")"
+    }
+  }
+}
+```
+
+The attribute nesting follows the proto messages (`ContactList.contacts`, `OwnershipSelection.query`).
+The example shows the shape that the generator makes. It is not final: WP1 decides whether
+`tfschema.yaml` can flatten a message with one field.
+
+## Resources and data sources
+
+| Name | Kind | API | Release |
+|---|---|---|---|
+| `quality_owner` | resource | `synq.owners.v1.OwnersService`: `UpsertOwner`, `BatchGetOwners`, `DeleteOwner` | 0.1 |
+| `quality_ownership` | resource | `synq.owners.v1.OwnersService`: `UpsertOwnership`, `BatchGetOwnerships`, `DeleteOwnership` | 0.1 |
+| `quality_user` | data source | `synq.users.v1.UsersService`: `GetByEmail` | 0.1 |
+| `quality_entity` | data source | `synq.entities.resolve.v1.IdentifierResolveService`: `BatchResolveIdentifiers` | 0.1 |
+| `quality_data_product` | resource | `synq.dataproducts.v2.DataproductsService`: `Upsert`, `BatchGet`, `Delete` | 0.2 |
+| `quality_domain` | resource | `synq.domains.v2.DomainsService`: `Upsert`, `BatchGet`, `Delete` | 0.2 |
+| `quality_alert` | resource | `synq.alerts.services.v2.AlertsService`: `Upsert`, `BatchGet`, `Delete` | 0.3 |
+| `quality_user` | resource | `synq.users.v1.UsersService`: `BatchSetUserRoles`, `GetByEmail`, `RemoveUserRole` | 0.3 |
+| `quality_domain_member` | resource | `synq.domains.members.v1.DomainMembersService`: `AddDomainMembers`, `ListDomainMembers`, `RemoveDomainMembers` | 0.3 |
+
+Not in these releases: monitors, SQL tests and deployment rules (`synqcli` manages them), certification,
+saved views, context entries, integrations (they hold warehouse secrets, which would go into the state).
+
+## API prerequisites
+
+The provider needs these API changes. The work packages name the change that blocks them.
+
+| Id | Change | Blocks | Tracked in |
+|---|---|---|---|
+| A1 | `config_namespace`, `take_over_from_namespace` and `validate_only` on owners and data products | WP4 refusal, WP7, release 0.1 | internal issue |
+| A2 | `validate_only` on `UpsertOwnershipRequest` | WP4 plan check | internal issue |
+| A3 | Ownership writes checked against the owner's config namespace | WP4 refusal of ownerships, release 0.1 | internal issue |
+| A4 | `config_namespace`, `take_over_from_namespace` and `validate_only` on domains | WP8 | internal issue |
+| A5 | Alert adoption of an alert with no namespace, `take_over_from_namespace`, `validate_only` | WP9 | internal issue |
+
+All other RPCs exist and work. The users resource needs no API change: `BatchSetUserRoles` has `dry_run`.
+
+When an API change ships, a new commit of `buf.build/getsynq/api` has it. Update the pin as in WP1 step 6.
+
+## Work packages
+
+States: `todo`, `in progress`, `blocked (<id>)`, `done`.
+
+### WP0 Bootstrap: done
+
+- Go module `github.com/getsynq/terraform-provider-quality`, `main.go`, the provider block.
+- `internal/client`: TLS, client credentials through `quality-oauth-go`, the gRPC authority, the user agent, the `UNIMPLEMENTED` interceptor.
+- `Makefile`, `.goreleaser.yml`, `terraform-registry-manifest.json`, `LICENSE` (Apache-2.0).
+
+### WP1 Generator: todo
+
+Write the generator that makes the resource schemas from the protos.
+
+1. Write `internal/protoschema`. It reads `protoreflect` descriptors with their `buf.validate` options:
+   - A field is required if it has `required: true`, or if a rule rejects its zero value (`min_len`, `len`, `min_items`, `min_pairs`, a string format, `const`, `in`, enum `not_in: [0]`, a numeric `gt`/`gte` above zero). `pattern` with a regexp that rejects the empty string also counts. Check it with Go `regexp`, as both use RE2.
+   - A field with `ignore: IGNORE_IF_ZERO_VALUE` is never required.
+   - A oneof is required if it has `(buf.validate.oneof).required`. Read also the message-level form `(buf.validate.message).oneof`.
+   - Read the leading and the trailing comment of a field. Remove the comment markers and the `buf:lint` lines.
+2. Write `cmd/protoc-gen-quality-tfschema`. It reads `tfschema.yaml` and writes, for each resource, `internal/generated/<name>/schema.go`: the `schema.Schema`, the model struct with `tfsdk` tags, and `AttrTypes()` for nested objects.
+3. Map the types:
+   - scalar to the matching attribute, `bytes` to a base64 string;
+   - repeated scalar to a list, repeated message to `ListNestedAttribute`, map to `MapAttribute` or `MapNestedAttribute`;
+   - message to `SingleNestedAttribute`;
+   - enum to a string, with the known values in the description;
+   - `Timestamp` to `timetypes.RFC3339`, `Duration` to a string with a custom type, `Struct` and `Value` to `jsontypes.Normalized`.
+   - A cycle in the message graph is an error. `tfschema.yaml` must exclude the field that closes it.
+4. `tfschema.yaml` gives for each resource: the upsert message, the read message, the excluded fields, the computed fields (`id`, `etag`), the fields that are Required for the provider only, the fields that force a replace, and the Optional and Computed fields that the app keeps. The generator fails on a path that does not exist and on a type it cannot map.
+5. Add `buf.gen.yaml` with `strategy: all` and the input `buf.build/getsynq/api:<full commit>`. Run `buf` as a Go tool (`go tool buf`). Add `//go:generate` in `internal/generated/gen.go`.
+6. Add `scripts/check-api-pin.sh`. It fails if the commit in `buf.gen.yaml` and the commit of the Go SDK version in `go.mod` differ. The SDK version holds the first 12 characters of the commit.
+7. Test the generator with golden files from a small test proto in `cmd/protoc-gen-quality-tfschema/testdata`.
+
+Done when `make generate` writes the schema of `quality_owner` and `quality_ownership` and the golden tests pass.
+
+### WP2 Fake API: todo
+
+Write `internal/fakeapi`, an in-memory gRPC server on `bufconn` for unit tests. It implements the RPCs of
+§ Resources and data sources and `synq.queries.v1.QueriesService.TranslateResolverQl`. It copies the API
+behaviour that the provider depends on, and nothing else:
+
+- `etag` on every read and write, a conflict returns `ABORTED`;
+- owner, data product and domain upserts merge partially, an ownership upsert replaces `alert`;
+- a delete of an unknown owner, data product or domain succeeds, of an unknown alert returns `NOT_FOUND`;
+- `GetByEmail` of an unknown email returns an empty response;
+- `BatchResolveIdentifiers` reports `exists` only with `check_existence`;
+- `config_namespace` and `validate_only` behave as § API prerequisites says, behind a switch, so tests run before and after the API change;
+- the server returns `rendered_resolver_ql` in a canonical form different from the input.
+
+The client package gets an option to use a `bufconn` dialer. Done when a test can start the provider against the fake.
+
+### WP3 Shared resource code: todo
+
+Write `internal/resources/common`:
+
+1. `Diagnose(err)`: a diagnostic from a gRPC error, with the code, the server message and the violations of `google.rpc.BadRequest`, each mapped to its attribute path.
+2. The namespace guard of `AGENTS.md` § One tool for each object, with the `source` check.
+3. The plan check with `validate_only`:
+   - Skip the check only if an attribute that the configuration sets is unknown. A computed attribute that is unknown does not skip it.
+   - On create, make the UUID in `ModifyPlan`, so the check and the apply send the same `id`.
+   - `INVALID_ARGUMENT` and `FAILED_PRECONDITION` become an error on the plan. `ABORTED` becomes an error that tells the user to refresh. `UNAVAILABLE`, `DEADLINE_EXCEEDED` and `UNIMPLEMENTED` of the field become a warning, and the plan continues.
+   - If the request message has no `validate_only` field, skip the check.
+4. A `resolverql` custom string type with semantic equality through `TranslateResolverQl`.
+5. A `NotFound` helper: a read of an object that is gone removes it from the state.
+
+### WP4 `quality_owner` and `quality_ownership`: todo
+
+The CRUD, import and plan code of the two resources, with the tests of `AGENTS.md` § Code rules.
+
+- `quality_ownership.owner_id` forces a replace.
+- Send the stored value of each ownership `alert` field that the configuration does not set.
+- The refusal for an owner needs A1. The refusal for an ownership needs A3: until then, the ownership resource reads its owner and refuses if the owner has another namespace.
+- Examples in `examples/resources/quality_owner/` and `examples/resources/quality_ownership/`, with an import example.
+
+### WP5 Data sources `quality_user` and `quality_entity`: todo
+
+- `quality_user`: by `email`. If the response has no user, fail with an error that names the email.
+- `quality_entity`: by `path`, or by database coordinates. Send `check_existence = true`. If the asset does not exist, fail.
+
+### WP6 Release 0.1: blocked (A1, A3)
+
+1. GitHub Actions: build, vet, unit tests, `make generate` with no diff, the pin check. Acceptance tests on a schedule against a test workspace.
+2. Release workflow on a `v*` tag: GoReleaser, signed `SHA256SUMS`. The GPG key and its fingerprint are repository secrets.
+3. Publish to the OpenTofu registry and the Terraform registry as `getsynq/quality`.
+4. README with install, authentication, the scopes of each resource, and the link to the API client docs.
+
+### WP7 `quality_data_product`: blocked (A1)
+
+- Compare the query parts of the definition as one canonical text, and the pinned parts as a set of entity ids. Do not compare part ids.
+
+### WP8 `quality_domain`: blocked (A4)
+
+### WP9 `quality_alert`: blocked (A5)
+
+- The `id` is the `fqn`. A change of `fqn` or of the alert kind forces a replace.
+- `is_disabled` is Optional and Computed.
+- A delete that returns `NOT_FOUND` succeeds.
+
+### WP10 `quality_user` resource: todo
+
+- Attributes: `email`, `roles` (a set of role names), `first_name`, `last_name`. The `id` is the user UUID.
+- Create and update send `BatchSetUserRoles` with one entry. The plan check sends it with `dry_run`.
+- Delete removes each role with `RemoveUserRole`. The last role removes the user from the workspace.
+- The API refuses a change of the caller's own roles. Show that error as it is.
+- A user that the call adds has the status `USER_STATUS_SETUP_PENDING` for some minutes. The read does not wait for it.
+
+### WP11 `quality_domain_member`: todo
+
+- One resource for each pair of domain and user. Check that the read can find one pair without a full list.
+
+## Decisions
+
+These decisions change or add to the design spec.
+
+| Decision | Reason |
+|---|---|
+| The provider source is public. It does not use private code. | The registries read a public repository, and customers can read and report bugs. |
+| The Go client is the Buf SDK `buf.build/gen/go/getsynq/api/...`. | `github.com/getsynq/api` is not a Go module. |
+| The generator is written again in this repository, not copied. | The original is private and has LLM-specific parts. |
+| The target comes from the block, else from `QUALITY_API_ENDPOINT` or `QUALITY_REGION`, else `eu`. The provider never reads the credential store of a browser login. | A plan on a laptop must not go to the region of the last login. |
+| `QUALITY_TOKEN` alone is refused. | The provider supports only client credentials. |
+| `client_id` and `client_secret` are optional block attributes, `client_secret` is sensitive. The examples do not use them. | Some users read secrets from a vault data source. |
+| The `id` of an alert is its `fqn`. | The server makes the alert UUID. |
+| The `source` check does not apply to alerts. | `Alert` has no `source` field. |
+| Workspace users and domain members are in scope. | The public API can write them, and platform teams manage access in OpenTofu. |
+| An `UNIMPLEMENTED` error tells the user to upgrade the provider. | The API removes a deprecated RPC only after a provider release that no longer calls it. |
+
+## Open questions
+
+- The registries need the GitHub repository name `terraform-provider-<name>`. Is the name `terraform-provider-quality`, with the registry address `getsynq/quality`?
+- Does an API client with `SCOPE_USER_EDIT` count as an Admin for `BatchSetUserRoles`? Check it in the WP10 acceptance test.

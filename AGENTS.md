@@ -1,0 +1,142 @@
+# AGENTS.md
+
+This repository is the OpenTofu and Terraform provider for Coalesce Quality. It manages owners,
+ownerships, data products, domains, alerts and workspace users through the public gRPC API.
+Read `PLAN.md` before you start a task. It holds the work packages, their order and their state.
+
+**This repository is public.** Every commit is permanent, also after a force push.
+
+## Hard rules
+
+- Write "Coalesce Quality" for the product. Never write the old product name in code, comments, docs,
+  examples, test names, commit messages or PR text. These identifiers stay as they are, because the code
+  cannot rename them: the `getsynq` GitHub organization and Go module paths, the `synq.*` proto packages,
+  the `synq.io` API hosts and enum values such as `SOURCE_SYNQ`. Do not mention the legacy `SYNQ_*`
+  environment variables in docs.
+- Never write a customer name, a workspace identifier or a customer's data. Use generic examples
+  (`analytics`, `finance`, `alice@example.com`).
+- Never write internal paths, service names or URLs of the private monorepo. Name the public proto
+  field or RPC instead.
+- Never write a secret in an example. Examples read credentials from `QUALITY_CLIENT_ID` and
+  `QUALITY_CLIENT_SECRET`.
+- Do not copy an API rule into the provider. See § The server checks the API rules.
+- Do not edit a generated file. Change the generator or `tfschema.yaml`, then run `make generate`.
+
+## Commands
+
+```bash
+make build      # go build ./...
+make test       # unit tests, with the in-process fake API
+make vet
+make generate   # regenerates the schemas from the pinned protos, then the docs
+make docs       # tfplugindocs only
+make testacc    # acceptance tests against a real workspace, needs TF_ACC=1 and credentials
+```
+
+Run `make build vet test` before every commit. Run `make generate` and commit the result if you changed
+the generator, `tfschema.yaml`, a description or an example.
+
+## Layout
+
+| Path | Content |
+|---|---|
+| `main.go` | Starts the provider server. |
+| `internal/provider/` | The provider block, and the registration of each resource and data source. |
+| `internal/client/` | The gRPC connection, the token source and the error interceptors. |
+| `internal/resources/<name>/` | One package for each resource or data source: hand-written CRUD and plan code. |
+| `internal/generated/<name>/` | The generated schema, model structs and attribute types. Do not edit. |
+| `internal/protoschema/` | Reads proto descriptors: required fields, oneofs, enums, comments. |
+| `cmd/protoc-gen-quality-tfschema/` | The `protoc` plugin that writes `internal/generated/`. |
+| `tfschema.yaml` | Maps each resource to its proto messages and lists the provider-only field behaviour. |
+| `internal/fakeapi/` | An in-process fake of the public API for unit tests. |
+| `examples/` | The HCL examples that `tfplugindocs` puts on the registry pages. |
+| `docs/` | Generated registry docs. Do not edit. |
+
+## Vocabulary
+
+One word has one meaning in this repository.
+
+| Term | Meaning |
+|---|---|
+| provider | The plugin that OpenTofu and Terraform load. One binary serves both. |
+| resource | A type of object that the provider manages, for example `quality_owner`. |
+| data source | A type of read-only lookup, for example `quality_entity`. |
+| state | The file in which OpenTofu keeps the objects that it manages and their last read values. |
+| plan | The result of `tofu plan`. |
+| API rule | A `buf.validate` constraint on a public proto field or message, CEL included. |
+| shape | The types, the nesting, the required fields and the oneof arms of a message. An API rule is not part of the shape. |
+| schema error | A configuration that does not match the shape. OpenTofu shows it before any API call. |
+| generator | `cmd/protoc-gen-quality-tfschema`. |
+| config namespace | The `config_namespace` field of an object. It tells which tool owns the object. |
+| asset | A table, a model, a dashboard and so on. The API calls it an entity, and its id an entity id. |
+
+Write "OpenTofu". Add "Terraform" only where the two differ. Write "validation" only for a check of
+the API rules, never for the shape.
+
+## Design rules
+
+These rules come from the design spec. Each one has a reason. Do not change a rule without a change
+to `PLAN.md` § Decisions.
+
+### The protos are the source of the shape
+
+- The generator reads the public protos of `buf.build/getsynq/api` at the commit that `go.mod` pins for
+  the Go SDK `buf.build/gen/go/getsynq/api/...`. The two must be the same commit. A CI check compares them.
+- An attribute name is the proto field name. The registry docs and the API docs then use one word for one field.
+- An attribute description is the proto field comment.
+- A field is Required only if an API rule rejects its zero value, or `tfschema.yaml` says so.
+- A required oneof becomes one nested attribute for each arm, with `ExactlyOneOf`.
+- An enum is a string attribute. Its description lists the known values. It has no `OneOf` validator.
+
+### The server checks the API rules
+
+The provider copies no API rule: no length, pattern, item count, uniqueness, enum list or CEL check.
+A user pins the provider version, so an old provider can run for months. If the server relaxes a rule,
+a copy in the provider refuses a configuration that the server accepts.
+
+To show an API rule error at plan time, `ModifyPlan` sends the upsert with `validate_only` (or `dry_run`
+where the RPC has it). If the RPC has neither field yet, skip the check. The error then shows at apply.
+
+### UNIMPLEMENTED means "upgrade the provider"
+
+The API removes a deprecated RPC only after a provider release that no longer calls it. The client
+interceptor in `internal/client/errors.go` turns every `UNIMPLEMENTED` into an error that tells the
+user to upgrade the provider. Do not catch `UNIMPLEMENTED` in a resource.
+
+### One tool for each object
+
+- Every write of an object with a config namespace sends `opentofu`.
+- If a stored object has another config namespace, the provider refuses to import, update or delete it. The error names the namespace.
+- If a stored object has no config namespace, an import adopts it. The next apply stores `opentofu`.
+- If a stored object has a `source` other than `SOURCE_SYNQ`, the provider refuses to import or update it.
+
+### Plans must converge
+
+After an import or an apply, the next plan must show no change. If it shows one, the read and the write
+of an attribute disagree. That is a bug in the provider. Each resource has a test for it.
+
+- A `resolver_ql` attribute has semantic equality: it compares the two texts after `TranslateResolverQl`.
+- A value that a person can change in the app (an alert `is_disabled`, the fields of an ownership `alert`) is Optional and Computed. If the configuration does not set it, the provider sends the stored value.
+- Each update and delete sends the `etag` of the last read. A conflict (`ABORTED`) fails the apply.
+- A delete of an object that is already gone succeeds.
+
+### Identity
+
+- The `id` is the UUID of the object. On create the provider makes a random UUID and sends it.
+- An alert has a server-made UUID, so its `id` is its `fqn`.
+- `tofu import` takes the `id`.
+
+## Code rules
+
+- Go, `terraform-plugin-framework`, the Buf Go SDK and `github.com/getsynq/quality-oauth-go`. Add another dependency only if the standard library and these modules cannot do the task.
+- A diagnostic tells the user what is wrong and what to do. It names the attribute and, for an API error, the gRPC code and the server message.
+- Map each field path of a server violation to its attribute path.
+- Retry only reads. Never retry a write that sent an `etag`.
+- Every resource has: a unit test of each CRUD path against `internal/fakeapi`, an import test, a "no change after apply" test, and an acceptance test.
+- Acceptance tests run only with `TF_ACC=1`. Their objects have the prefix `tf-acc-` and a random suffix, and the test deletes them.
+
+## Writing
+
+Docs, descriptions, examples and these instruction files use ASD-STE100 Simplified Technical English:
+one word for one meaning, short sentences, active voice, the condition first ("If X, do Y"), steps in a
+numbered list. Commit messages: `<area>: <what changed>`, for example `owner: Add import`.
