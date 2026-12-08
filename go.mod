@@ -12,6 +12,8 @@ require (
 )
 
 require (
+	buf.build/gen/go/getsynq/api/grpc/go v1.6.2-20261208144229-21a2c6bde0bb.1 // indirect
+	buf.build/gen/go/getsynq/api/protocolbuffers/go v1.36.12-20261208144229-21a2c6bde0bb.2 // indirect
 	cloud.google.com/go/compute/metadata v0.9.0 // indirect
 	github.com/BurntSushi/toml v1.2.1 // indirect
 	github.com/Kunde21/markdownfmt/v3 v3.1.0 // indirect
