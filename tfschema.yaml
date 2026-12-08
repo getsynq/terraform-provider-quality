@@ -70,3 +70,45 @@ resources:
       # Semantic equality: two texts are equal if TranslateResolverQl gives
       # the same canonical form.
       selection.query.resolver_ql: resolverql
+
+  - name: quality_data_product
+    upsert: synq.dataproducts.v2.UpsertRequest
+    read: synq.dataproducts.v2.Dataproduct
+    exclude:
+      - actor
+      - expected_config_namespace
+      - config_origin
+      - validate_only
+      # The provider refuses a data product with a source other than SOURCE_SYNQ.
+      - source
+      - created_by
+      - updated_by
+      - created_at
+      - updated_at
+      - deleted_at
+      # The server makes a new part id on each write of the definition. The
+      # provider compares the parts by their content.
+      - definition.parts.id
+      # A cycle: Query contains Query. A query as code uses resolver_ql.
+      - definition.parts.query.public_query
+    computed:
+      - id
+      - etag
+      - entity_id
+      - config_namespace
+    use_state_for_unknown:
+      - id
+      - entity_id
+    required:
+      # The API requires it only on create.
+      - title
+    optional_computed:
+      # The API has no documented value that clears the priority.
+      - priority
+      - definition
+    read_from:
+      definition.parts.query.resolver_ql: rendered_resolver_ql
+    custom_type:
+      # Semantic equality: two texts are equal if TranslateResolverQl gives
+      # the same canonical form.
+      definition.parts.query.resolver_ql: resolverql
