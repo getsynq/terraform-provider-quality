@@ -13,6 +13,8 @@ import (
 
 	"github.com/getsynq/terraform-provider-quality/internal/client"
 	"github.com/getsynq/terraform-provider-quality/internal/resources/common"
+	"github.com/getsynq/terraform-provider-quality/internal/resources/entity"
+	"github.com/getsynq/terraform-provider-quality/internal/resources/user"
 )
 
 var _ provider.Provider = (*qualityProvider)(nil)
@@ -126,7 +128,10 @@ func (p *qualityProvider) Resources(context.Context) []func() resource.Resource 
 }
 
 func (p *qualityProvider) DataSources(context.Context) []func() datasource.DataSource {
-	return nil
+	return []func() datasource.DataSource{
+		entity.NewDataSource,
+		user.NewDataSource,
+	}
 }
 
 func firstSet(v types.String, fallback string) string {
