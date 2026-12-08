@@ -509,6 +509,78 @@ resource "quality_integration" "test" {
 	})
 }
 
+// TestAccIntegrationSnowflakeKeyPair checks the server behaviour that the
+// resource depends on: the server makes a managed key pair and gives the public
+// key on create, an update keeps the outputs, and an attribute that the
+// configuration no longer sets keeps its stored value.
+func TestAccIntegrationSnowflakeKeyPair(t *testing.T) {
+	qacctest.PreCheckAcc(t, "QUALITY_CLIENT_ID", "QUALITY_CLIENT_SECRET")
+	title := "tf-acc-" + acctest.RandString(10)
+	cfg := func(extra string) string {
+		return fmt.Sprintf(`
+resource "quality_integration" "test" {
+  title    = %q
+  disabled = true
+  config = {
+    snowflake = {
+      account  = "tf-acc.eu-central-1"
+      user     = "TF_ACC"
+      key_pair = {}
+      %s
+    }
+  }
+}
+
+resource "terraform_data" "user" {
+  input = quality_integration.test.outputs.snowflake.public_key
+}
+`, title, extra)
+	}
+	hasKey := resource.ComposeAggregateTestCheckFunc(
+		resource.TestCheckResourceAttrWith(addr, "outputs.snowflake.public_key", func(v string) error {
+			if !strings.Contains(v, "BEGIN PUBLIC KEY") {
+				return fmt.Errorf("outputs.snowflake.public_key is not a public key: %q", v)
+			}
+			return nil
+		}),
+		resource.TestCheckResourceAttrPair(addr, "outputs.snowflake.public_key", addr, "config.snowflake.key_pair.public_key"),
+		resource.TestCheckResourceAttrPair(addr, "outputs.snowflake.public_key", "terraform_data.user", "output"),
+	)
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: qacctest.AccFactories(),
+		CheckDestroy:             checkAccDestroyed,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg(`warehouse = "TF_ACC_WH"`),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+				Check: hasKey,
+			},
+			{
+				// The API keeps a value that an update omits.
+				Config: cfg(""),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+				Check: resource.TestCheckResourceAttr(addr, "config.snowflake.warehouse", "TF_ACC_WH"),
+			},
+			{
+				// An update has no outputs in its response, and makes no new key pair.
+				Config: cfg(`databases = ["TF_ACC"]`),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(addr, plancheck.ResourceActionUpdate),
+						plancheck.ExpectResourceAction("terraform_data.user", plancheck.ResourceActionNoop),
+					},
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+				Check: hasKey,
+			},
+		},
+	})
+}
+
 func checkAccDestroyed(s *terraform.State) error {
 	c, err := client.New(context.Background(), client.Config{
 		ClientID:     os.Getenv("QUALITY_CLIENT_ID"),
@@ -576,5 +648,28 @@ func TestIntegrationNewKeyPair(t *testing.T) {
 				Check: resource.TestCheckResourceAttr(addr, "outputs.snowflake.public_key", fakeapi.FakePublicKey),
 			},
 		},
+	})
+}
+
+// TestIntegrationOutputsDisabled creates a disabled integration with a managed
+// key pair. The response of DisableIntegration has no outputs, so the state
+// must keep the outputs of the create.
+func TestIntegrationOutputsDisabled(t *testing.T) {
+	t.Skip("reproducer: the state loses the outputs, fixed in the next commit")
+	_, c := fakeapi.Start(t)
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: qacctest.Factories(c),
+		Steps: []resource.TestStep{{
+			Config: strings.Replace(outputsConfig, `title = "warehouse"`, `title    = "warehouse"
+  disabled = true`, 1),
+			ConfigPlanChecks: resource.ConfigPlanChecks{
+				PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+			},
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr(addr, "disabled", "true"),
+				resource.TestCheckResourceAttr(addr, "outputs.snowflake.public_key", fakeapi.FakePublicKey),
+				resource.TestCheckResourceAttr("terraform_data.user", "output", fakeapi.FakePublicKey),
+			),
+		}},
 	})
 }
