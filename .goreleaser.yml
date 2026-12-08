@@ -1,5 +1,6 @@
 # Release layout that the OpenTofu and Terraform registries expect.
 version: 2
+project_name: terraform-provider-quality
 before:
   hooks:
     - go mod tidy
@@ -37,6 +38,9 @@ signs:
       - "--detach-sign"
       - "${artifact}"
 release:
+  github:
+    owner: getsynq
+    name: terraform-provider-quality
   extra_files:
     - glob: terraform-registry-manifest.json
       name_template: '{{ .ProjectName }}_{{ .Version }}_manifest.json'
