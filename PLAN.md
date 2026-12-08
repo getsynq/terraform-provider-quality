@@ -68,11 +68,18 @@ The provider needs these API changes. The work packages name the change that blo
 
 | Id | Change | Blocks | Tracked in |
 |---|---|---|---|
-| A1 | `config_namespace`, `take_over_from_namespace` and `validate_only` on owners and data products | WP4 refusal, WP7, release 0.1 | internal issue |
+| A1 | `config_namespace`, `expected_config_namespace` and `validate_only` on owners and data products | WP4 refusal, WP7, release 0.1 | internal issue |
 | A2 | `validate_only` on `UpsertOwnershipRequest` | WP4 plan check | internal issue |
 | A3 | Ownership writes checked against the owner's config namespace | WP4 refusal of ownerships, release 0.1 | internal issue |
-| A4 | `config_namespace`, `take_over_from_namespace` and `validate_only` on domains | WP8 | internal issue |
-| A5 | Alert adoption of an alert with no namespace, `take_over_from_namespace`, `validate_only` | WP9 | internal issue |
+| A4 | `config_namespace`, `expected_config_namespace` and `validate_only` on domains | WP8 | internal issue |
+| A5 | Alert adoption of an alert with no namespace, `expected_config_namespace`, `validate_only` | WP9 | internal issue |
+
+A1 and A2 are merged on the server. What the provider must know from it:
+
+- A public API client gets the full write rules, so the provider sends `config_namespace = "opentofu"` on every write, also on a delete.
+- `DeleteOwner`, the data product `Delete`, `SetDefinition`, `UpsertDefinitionPart` and `RemoveDefinitionPart` also take `config_namespace`.
+- The take over field is `expected_config_namespace`: a compare and set against the stored namespace.
+- An edit in the app keeps the stored namespace, so an object of the provider stays adopted after an app edit.
 
 All other RPCs exist and work. The users resource needs no API change: `BatchSetUserRoles` has `dry_run`.
 
