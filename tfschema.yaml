@@ -128,6 +128,55 @@ resources:
         The opaque entity id of one asset. Get it from the `id` of the `quality_entity`
         data source. Do not construct or change an entity id.
 
+  - name: quality_domain
+    upsert: synq.domains.v2.UpsertRequest
+    read: synq.domains.v2.Domain
+    exclude:
+      - actor
+      - expected_config_namespace
+      - config_origin
+      - validate_only
+      # The provider refuses a domain with a source other than SOURCE_SYNQ.
+      - source
+      - created_by
+      - updated_by
+      - created_at
+      - updated_at
+      - deleted_at
+      # The server makes a new part id on each write of the definition. The
+      # provider compares the parts by their content.
+      - definition.parts.id
+      # A cycle: Query contains Query. A query as code uses resolver_ql.
+      - definition.parts.query.public_query
+      # A query as code uses resolver_ql.
+      - definition.parts.query.asset_selection_query
+    computed:
+      - id
+      - etag
+      - config_namespace
+    use_state_for_unknown:
+      - id
+    required:
+      # The API requires it only on create.
+      - name
+    optional_computed:
+      - definition
+    read_from:
+      definition.parts.query.resolver_ql: rendered_resolver_ql
+    custom_type:
+      # Semantic equality: two texts are equal if TranslateResolverQl gives
+      # the same canonical form.
+      definition.parts.query.resolver_ql: resolverql
+    description:
+      parent_id: >-
+        The `id` of the parent `quality_domain`. If set, this domain is a sub-domain.
+        The parent must exist when the provider writes the domain.
+      definition.parts.entity_id: >-
+        The opaque entity id of one asset. Get it from the `id` of the `quality_entity`
+        data source. Do not construct or change an entity id.
+      definition.parts.dataproduct_id: All assets of one data product. Set the `id` of the `quality_data_product`.
+      definition.parts.domain_id: All assets of another domain. Set the `id` of the `quality_domain`.
+
   - name: quality_integration
     upsert: synq.integrations.v1.UpdateIntegrationRequest
     read: synq.integrations.v1.Integration

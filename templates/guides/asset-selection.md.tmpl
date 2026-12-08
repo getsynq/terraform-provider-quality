@@ -14,7 +14,7 @@ a set of assets. This guide tells how to write a selection that stays correct wh
 A selection is a `resolver_ql` text, for example `with_type("table")`. These attributes take one:
 
 - `selection.query.resolver_ql` of a `quality_ownership`.
-- `definition.parts[*].query.resolver_ql` of a `quality_data_product`.
+- `definition.parts[*].query.resolver_ql` of a `quality_data_product` or a `quality_domain`.
 
 The API stores the text. The server evaluates the selection each time that it uses it, for example
 when it routes an alert. A new asset that matches the selection joins it automatically. An asset that
@@ -47,7 +47,8 @@ The form of an id can change. Get each id and each selection text from a data so
 | `quality_connection` | The `resolver_ql` of the assets of a connection, by the title of the connection. |
 | `quality_entity` | The `id` and the `resolver_ql` of one asset, by its SQL name or its coordinates. |
 | `quality_entities` | The `ids` and the `resolver_ql` of many assets, by their SQL names. |
-| `quality_data_product` | The `id` of a data product, for `selection.dataproduct_id` of an ownership. |
+| `quality_data_product` | The `id` of a data product, for `selection.dataproduct_id` of an ownership and `definition.parts[*].dataproduct_id` of a domain. |
+| `quality_domain` | The `id` of a domain, for `parent_id` and `definition.parts[*].domain_id` of another domain. |
 
 `in_folder("finance")` with a folder name in quotes is not a valid selection. The API refuses it. Use
 the `resolver_ql` of `quality_folder`.

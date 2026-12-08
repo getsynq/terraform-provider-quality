@@ -55,6 +55,7 @@ An `_EDIT` scope includes its `_READ` scope, so the table lists only the `_EDIT`
 | `quality_owner` | `SCOPE_OWNERS_EDIT` |
 | `quality_ownership` | `SCOPE_OWNERSHIP_EDIT`, `SCOPE_OWNERS_READ`, `SCOPE_ENTITY_READ`. If an ownership sets `dataproduct_id`, also `SCOPE_DATAPRODUCT_READ`. |
 | `quality_data_product` | `SCOPE_DATAPRODUCT_EDIT`, `SCOPE_ENTITY_READ` |
+| `quality_domain` | `SCOPE_DOMAIN_EDIT`, `SCOPE_ENTITY_READ` |
 | `quality_user` (resource) | `SCOPE_USER_EDIT` |
 | `quality_user` (data source) | `SCOPE_USER_READ` |
 | `quality_domain_member` | `SCOPE_USER_ASSIGN`, `SCOPE_USER_READ` |

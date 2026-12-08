@@ -64,6 +64,7 @@ provider keeps the value that the app stores. A change in the app then shows no 
 |---|---|
 | `quality_ownership` | `alert` and each of its fields: `severities`, `notify_upstream`, `ongoing`, `allow_sql_test_audit_link`, `is_disabled` |
 | `quality_data_product` | `definition`, `priority` |
+| `quality_domain` | `definition` |
 
 Use these attributes to share an object between a platform team and the people who use the app. For
 example, the platform team sets the selection and the severities of an ownership. The owner turns the
@@ -75,7 +76,8 @@ If the configuration sets an attribute, OpenTofu manages it, and the next apply 
 app.
 
 The `description` and the `folder` of a `quality_data_product` are different. If the configuration does
-not set them, the provider clears them.
+not set them, the provider clears them. The same is true for the `description` and the `parent_id` of a
+`quality_domain`. A domain with no `parent_id` is a top-level domain.
 
 The `roles` of a `quality_user` are the full set of roles. A role that a person adds in the app shows as
 a change in the next plan, and the apply removes it.

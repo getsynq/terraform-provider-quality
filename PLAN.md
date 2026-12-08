@@ -196,11 +196,12 @@ The steps:
 - The query parts of the definition compare as a list in any order, each in its canonical form. The pinned parts compare as a set of entity ids. Part ids are not compared.
 - If the configuration changes the order of its own parts, the plan shows one update.
 
-### WP8 `quality_domain`: todo
+### WP8 `quality_domain`: done
 
-A4 is merged on the server, and the pinned SDK has its fields. A test against a local API server on 2026-12-08
-showed the rules of `config_namespace`, `expected_config_namespace` and `validate_only` on `Upsert` as the
-spec gives them.
+- The resource follows `quality_data_product`. A delete is a soft delete. The API refuses to delete a domain that has sub-domains.
+- If the configuration does not set `description` or `parent_id`, the provider clears it.
+- The server reads a query that is only `in_domain("<id>")` back as a `domain_id` part. The definition comparison treats a `domain_id` part as that query.
+- The acceptance tests passed against a local API server on 2026-12-08.
 
 ### WP9 `quality_alert`: blocked (A5)
 
