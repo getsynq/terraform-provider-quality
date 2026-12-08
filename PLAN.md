@@ -3,8 +3,8 @@
 This file is the plan for the first releases of the Coalesce Quality provider. It lists the work
 packages, their order, what blocks them and their state. Read `AGENTS.md` first for the rules.
 
-Update this file in the same PR as the work: set the state of the package and add each decision to
-§ Decisions.
+Until the repository is public, commit straight to `main` with no PR. The audit before the first public
+release reviews all of it. Update this file in the same commit as the work: set the state of the package and add each decision to § Decisions.
 
 ## Goal
 
@@ -139,6 +139,7 @@ Write `internal/resources/common`:
    - On create, make the UUID in `ModifyPlan`, so the check and the apply send the same `id`.
    - `INVALID_ARGUMENT` and `FAILED_PRECONDITION` become an error on the plan. `ABORTED` becomes an error that tells the user to refresh. `UNAVAILABLE`, `DEADLINE_EXCEEDED` and `UNIMPLEMENTED` of the field become a warning, and the plan continues.
    - If the request message has no `validate_only` field, skip the check.
+   - A server that does not know `validate_only` ignores it and writes the object. So send it only if `internal/client` enables it for that RPC. Enable it in the provider release after the server change runs in every region.
 4. A `resolverql` custom string type with semantic equality through `TranslateResolverQl`.
 5. A `NotFound` helper: a read of an object that is gone removes it from the state.
 
