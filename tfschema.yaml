@@ -124,5 +124,4 @@ resources:
       # constructs it.
       definition.parts.entity_id: >-
         The opaque entity id of one asset. Get it from the `id` of the `quality_entity`
-        data source or from the `ids` of the `quality_entities` data source.
-        Do not construct or change an entity id.
+        data source. Do not construct or change an entity id.

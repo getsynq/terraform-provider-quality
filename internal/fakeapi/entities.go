@@ -32,6 +32,14 @@ func identifierKey(id *entitiesv1.Identifier) string {
 	return string(b)
 }
 
+// SetNoEntityIDs makes BatchResolveIdentifiers return identifiers with no
+// entity_id, as a broken server would.
+func (s *Server) SetNoEntityIDs(on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.noEntityIDs = on
+}
+
 // BatchResolveIdentifiers resolves each identifier to a path. The fake does
 // not know the path rules of the real server: an identifier that is not a
 // synq_path and that PutEntity did not store resolves to "fake:" and a
@@ -53,7 +61,9 @@ func (r *resolveSrv) BatchResolveIdentifiers(_ context.Context, req *resolvev1.B
 		// The fake uses the path as the opaque entity id. The real
 		// server sets entity_id on every identifier that it returns.
 		out := clone(id)
-		out.EntityId = path
+		if !s.noEntityIDs {
+			out.EntityId = path
+		}
 		res := &resolvev1.ResolvedIdentifier{
 			Id:                out,
 			SynqPath:          path,

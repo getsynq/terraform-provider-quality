@@ -1,10 +1,6 @@
+# The entity id of a pinned table comes from a lookup.
 data "quality_entity" "orders" {
-  snowflake_table = {
-    account  = "acme"
-    database = "analytics"
-    schema   = "finance"
-    table    = "orders"
-  }
+  sql_fqn = "analytics.finance.orders"
 }
 
 # A data product with the assets in the folder "finance" and one pinned table.

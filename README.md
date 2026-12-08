@@ -91,7 +91,7 @@ environment variables:
 
 - `QUALITY_CLIENT_ID` and `QUALITY_CLIENT_SECRET` of an API client of a test workspace.
 - `QUALITY_REGION` or `QUALITY_API_ENDPOINT`.
-- `QUALITY_TEST_USER_EMAIL`, `QUALITY_TEST_ENTITY_PATH` and `QUALITY_TEST_DOMAIN_ID`. If one of them is
+- `QUALITY_TEST_USER_EMAIL`, `QUALITY_TEST_SQL_FQN` and `QUALITY_TEST_DOMAIN_ID`. If one of them is
   not set, the tests that need it are skipped.
 
 To use a local build in OpenTofu, add a `dev_overrides` block to the CLI configuration:

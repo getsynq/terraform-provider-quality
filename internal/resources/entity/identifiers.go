@@ -5,9 +5,6 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
-// pathAttr is the attribute for the synq_path arm of synq.entities.v1.Identifier.
-const pathAttr = "path"
-
 // arm is one arm of the oneof synq.entities.v1.Identifier.id that the data
 // source accepts. The attribute name is the proto field name of the arm, and
 // its nested attributes are the fields of the arm message.
@@ -140,11 +137,6 @@ func armDescriptor(name string) protoreflect.FieldDescriptor {
 	return identifierFields.ByName(protoreflect.Name(name))
 }
 
-// armNames returns the names of all the identifier attributes, path first.
-func armNames() []string {
-	names := []string{pathAttr}
-	for _, a := range arms {
-		names = append(names, a.name)
-	}
-	return names
-}
+// The synq_path arm of synq.entities.v1.Identifier carries an opaque entity
+// id. A user who has an entity id does not need a lookup, so it is not an arm
+// of the data sources.

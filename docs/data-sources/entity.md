@@ -3,23 +3,36 @@
 page_title: "quality_entity Data Source - quality"
 subcategory: ""
 description: |-
-  Finds an asset of the Coalesce Quality workspace, for example a table or a dbt model, and gives its entity id. Set exactly one identifier: path or one of the identifier attributes. If the asset does not exist, the read fails.
+  Resolves the coordinates of an asset to its opaque entity id. An asset is a table, a dbt model, a dashboard and so on. Set exactly one identifier: sql_fqn or one of the identifier attributes. If the asset does not exist, the read fails.
 ---
 
 # quality_entity (Data Source)
 
-Finds an asset of the Coalesce Quality workspace, for example a table or a dbt model, and gives its entity id. Set exactly one identifier: `path` or one of the identifier attributes. If the asset does not exist, the read fails.
+Resolves the coordinates of an asset to its opaque entity id. An asset is a table, a dbt model, a dashboard and so on. Set exactly one identifier: `sql_fqn` or one of the identifier attributes. If the asset does not exist, the read fails.
 
 ## Example Usage
 
 ```terraform
-# Find a table by its database coordinates.
+# Find a table by its name as SQL writes it. The id is the opaque entity id
+# of the table.
 data "quality_entity" "orders" {
+  sql_fqn = "analytics.finance.orders"
+}
+
+# If tables of more than one integration have the same name, select the
+# integration or the data platform.
+data "quality_entity" "orders_prod" {
+  sql_fqn            = "analytics.finance.orders"
+  data_platform_type = "DATA_PLATFORM_TYPE_SNOWFLAKE"
+}
+
+# Find a table by its database coordinates.
+data "quality_entity" "customers" {
   snowflake_table = {
     account  = "acme"
     database = "analytics"
     schema   = "finance"
-    table    = "orders"
+    table    = "customers"
   }
 }
 
@@ -31,17 +44,15 @@ data "quality_entity" "orders_model" {
   }
 }
 
-# Find an asset by its Coalesce Quality path. Copy the path from the app.
-variable "orders_path" {
-  type = string
-}
-
-data "quality_entity" "by_path" {
-  path = var.orders_path
-}
-
-output "orders_id" {
-  value = data.quality_entity.orders.id
+# Pin the tables in a data product with their entity ids.
+resource "quality_data_product" "finance" {
+  title = "Finance reporting"
+  definition = {
+    parts = [
+      { entity_id = data.quality_entity.orders.id },
+      { entity_id = data.quality_entity.customers.id },
+    ]
+  }
 }
 ```
 
@@ -50,33 +61,36 @@ output "orders_id" {
 
 ### Optional
 
-- `airflow_dag` (Attributes) An Airflow DAG. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--airflow_dag))
-- `airflow_task` (Attributes) An Airflow task in a DAG. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--airflow_task))
-- `athena_table` (Attributes) An Amazon Athena (Glue) table or view. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--athena_table))
-- `bigquery_table` (Attributes) A BigQuery table. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--bigquery_table))
-- `clickhouse_table` (Attributes) A ClickHouse table. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--clickhouse_table))
-- `custom` (Attributes) A custom asset. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--custom))
-- `databricks_table` (Attributes) A Databricks table or view. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--databricks_table))
-- `db2_table` (Attributes) An IBM Db2 LUW table or view. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--db2_table))
-- `dbt_cloud_node` (Attributes) A node of a dbt Cloud project, for example a model or a test. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--dbt_cloud_node))
-- `dbt_core_node` (Attributes) A node of a dbt Core project, for example a model or a test. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--dbt_core_node))
-- `external_id` (Attributes) An asset by the name that another system gives it. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--external_id))
-- `fabric_table` (Attributes) A Microsoft Fabric table or view. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--fabric_table))
-- `mssql_table` (Attributes) A SQL Server table or view. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--mssql_table))
-- `mysql_table` (Attributes) A MySQL table. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--mysql_table))
-- `oracle_table` (Attributes) An Oracle table or view. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--oracle_table))
-- `path` (String) The Coalesce Quality path of the asset, or the entity id of the asset. Set `path` or one identifier attribute.
-- `postgres_table` (Attributes) A Postgres table. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--postgres_table))
-- `redshift_table` (Attributes) A Redshift table. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--redshift_table))
-- `snowflake_table` (Attributes) A Snowflake table. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--snowflake_table))
-- `sql_mesh_model` (Attributes) A SQLMesh model. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--sql_mesh_model))
-- `trino_table` (Attributes) A Trino table or view. Set `path` or one identifier attribute. (see [below for nested schema](#nestedatt--trino_table))
+- `airflow_dag` (Attributes) An Airflow DAG. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--airflow_dag))
+- `airflow_task` (Attributes) An Airflow task in a DAG. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--airflow_task))
+- `athena_table` (Attributes) An Amazon Athena (Glue) table or view. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--athena_table))
+- `bigquery_table` (Attributes) A BigQuery table. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--bigquery_table))
+- `clickhouse_table` (Attributes) A ClickHouse table. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--clickhouse_table))
+- `connection_id` (String) The id of the integration of the table. Set it only with `sql_fqn`, if tables of more than one integration have the same name.
+- `custom` (Attributes) A custom asset. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--custom))
+- `data_platform_type` (String) The data platform of the table. Set it only with `sql_fqn`, if tables of more than one data platform have the same name.
+
+Known values: `DATA_PLATFORM_TYPE_BIGQUERY`, `DATA_PLATFORM_TYPE_LOOKER`, `DATA_PLATFORM_TYPE_DBT`, `DATA_PLATFORM_TYPE_DBT_CLOUD`, `DATA_PLATFORM_TYPE_DBT_SELF_HOSTED`, `DATA_PLATFORM_TYPE_SNOWFLAKE`, `DATA_PLATFORM_TYPE_GCP`, `DATA_PLATFORM_TYPE_GIT`, `DATA_PLATFORM_TYPE_GITHUB`, `DATA_PLATFORM_TYPE_REDSHIFT`, `DATA_PLATFORM_TYPE_TABLEAU`, `DATA_PLATFORM_TYPE_AIRFLOW`, `DATA_PLATFORM_TYPE_CLICKHOUSE`, `DATA_PLATFORM_TYPE_POSTGRES`, `DATA_PLATFORM_TYPE_MYSQL`, `DATA_PLATFORM_TYPE_DATABRICKS`, `DATA_PLATFORM_TYPE_SQLMESH`, `DATA_PLATFORM_TYPE_DUCKDB`, `DATA_PLATFORM_TYPE_TRINO`, `DATA_PLATFORM_TYPE_ATLAN`, `DATA_PLATFORM_TYPE_COALESCE`, `DATA_PLATFORM_TYPE_CASTORDOC`, `DATA_PLATFORM_TYPE_FIVETRAN`, `DATA_PLATFORM_TYPE_DAGSTER`, `DATA_PLATFORM_TYPE_AIRBYTE`, `DATA_PLATFORM_TYPE_STITCH`, `DATA_PLATFORM_TYPE_SNOWPLOW`, `DATA_PLATFORM_TYPE_POWERBI`, `DATA_PLATFORM_TYPE_THOUGHTSPOT`, `DATA_PLATFORM_TYPE_SIGMA`, `DATA_PLATFORM_TYPE_DOMO`, `DATA_PLATFORM_TYPE_MSSQL`, `DATA_PLATFORM_TYPE_ORACLE`, `DATA_PLATFORM_TYPE_ATHENA`, `DATA_PLATFORM_TYPE_FABRIC`, `DATA_PLATFORM_TYPE_DB2`, `DATA_PLATFORM_TYPE_LOOKER_STUDIO`, `DATA_PLATFORM_TYPE_HEX`, `DATA_PLATFORM_TYPE_OMNI`, `DATA_PLATFORM_TYPE_METABASE`, `DATA_PLATFORM_TYPE_GOOGLE_SHEETS`, `DATA_PLATFORM_TYPE_GRAFANA`, `DATA_PLATFORM_TYPE_STREAMLIT`, `DATA_PLATFORM_TYPE_ASTRATO`, `DATA_PLATFORM_TYPE_SNOWFLAKE_CORTEX`, `DATA_PLATFORM_TYPE_SNOWFLAKE_INTELLIGENCE`, `DATA_PLATFORM_TYPE_CUBE`, `DATA_PLATFORM_TYPE_CENSUS`, `DATA_PLATFORM_TYPE_HIGHTOUCH`, `DATA_PLATFORM_TYPE_WORKATO`, `DATA_PLATFORM_TYPE_ESTUARY`, `DATA_PLATFORM_TYPE_DLT`, `DATA_PLATFORM_TYPE_TERRAFORM`, `DATA_PLATFORM_TYPE_HEVO`, `DATA_PLATFORM_TYPE_DATASTREAM`, `DATA_PLATFORM_TYPE_QLIK`, `DATA_PLATFORM_TYPE_SALESFORCE`, `DATA_PLATFORM_TYPE_SYNQ`.
+- `databricks_table` (Attributes) A Databricks table or view. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--databricks_table))
+- `db2_table` (Attributes) An IBM Db2 LUW table or view. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--db2_table))
+- `dbt_cloud_node` (Attributes) A node of a dbt Cloud project, for example a model or a test. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--dbt_cloud_node))
+- `dbt_core_node` (Attributes) A node of a dbt Core project, for example a model or a test. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--dbt_core_node))
+- `external_id` (Attributes) An asset by the name that another system gives it. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--external_id))
+- `fabric_table` (Attributes) A Microsoft Fabric table or view. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--fabric_table))
+- `mssql_table` (Attributes) A SQL Server table or view. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--mssql_table))
+- `mysql_table` (Attributes) A MySQL table. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--mysql_table))
+- `oracle_table` (Attributes) An Oracle table or view. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--oracle_table))
+- `postgres_table` (Attributes) A Postgres table. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--postgres_table))
+- `redshift_table` (Attributes) A Redshift table. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--redshift_table))
+- `snowflake_table` (Attributes) A Snowflake table. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--snowflake_table))
+- `sql_fqn` (String) The name of a table or view as SQL writes it, for example `analytics.finance.orders`. The server finds the tables of all the integrations with this name.
+- `sql_mesh_model` (Attributes) A SQLMesh model. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--sql_mesh_model))
+- `trino_table` (Attributes) A Trino table or view. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--trino_table))
 
 ### Read-Only
 
-- `id` (String) The entity id of the asset. Other resources refer to the asset with it. Use it as an opaque string.
-- `identity_paths` (List of String) All the Coalesce Quality paths of the identity group of the asset. For example, a dbt model and its table are in one identity group.
-- `resolved_path` (String) The Coalesce Quality path of the asset, as the server resolves the identifier.
+- `id` (String) The opaque entity id of the asset. Give it to an attribute that takes an entity id, for example a part of a `quality_data_product`. Do not construct, parse or change it.
+- `identity_entity_ids` (List of String) The opaque entity ids of all the assets in the identity group of the asset, the asset included. For example, a dbt model and its table are in one identity group.
 
 <a id="nestedatt--airflow_dag"></a>
 ### Nested Schema for `airflow_dag`

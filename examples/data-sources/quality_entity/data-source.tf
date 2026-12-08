@@ -1,10 +1,23 @@
-# Find a table by its database coordinates.
+# Find a table by its name as SQL writes it. The id is the opaque entity id
+# of the table.
 data "quality_entity" "orders" {
+  sql_fqn = "analytics.finance.orders"
+}
+
+# If tables of more than one integration have the same name, select the
+# integration or the data platform.
+data "quality_entity" "orders_prod" {
+  sql_fqn            = "analytics.finance.orders"
+  data_platform_type = "DATA_PLATFORM_TYPE_SNOWFLAKE"
+}
+
+# Find a table by its database coordinates.
+data "quality_entity" "customers" {
   snowflake_table = {
     account  = "acme"
     database = "analytics"
     schema   = "finance"
-    table    = "orders"
+    table    = "customers"
   }
 }
 
@@ -16,15 +29,13 @@ data "quality_entity" "orders_model" {
   }
 }
 
-# Find an asset by its Coalesce Quality path. Copy the path from the app.
-variable "orders_path" {
-  type = string
-}
-
-data "quality_entity" "by_path" {
-  path = var.orders_path
-}
-
-output "orders_id" {
-  value = data.quality_entity.orders.id
+# Pin the tables in a data product with their entity ids.
+resource "quality_data_product" "finance" {
+  title = "Finance reporting"
+  definition = {
+    parts = [
+      { entity_id = data.quality_entity.orders.id },
+      { entity_id = data.quality_entity.customers.id },
+    ]
+  }
 }

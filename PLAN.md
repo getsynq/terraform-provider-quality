@@ -49,7 +49,7 @@ The attribute nesting follows the proto messages (`OwnershipSelection.query`). `
 | `quality_owner` | resource | `synq.owners.v1.OwnersService`: `UpsertOwner`, `BatchGetOwners`, `DeleteOwner` | 0.1 |
 | `quality_ownership` | resource | `synq.owners.v1.OwnersService`: `UpsertOwnership`, `BatchGetOwnerships`, `DeleteOwnership` | 0.1 |
 | `quality_user` | data source | `synq.users.v1.UsersService`: `GetByEmail` | 0.1 |
-| `quality_entity` | data source | `synq.entities.resolve.v1.IdentifierResolveService`: `BatchResolveIdentifiers` | 0.1 |
+| `quality_entity` | data source | `synq.entities.resolve.v1.IdentifierResolveService`: `BatchResolveIdentifiers`, `synq.entities.coordinates.v1.DatabaseCoordinatesService`: `BatchIdsByCoordinates` | 0.1 |
 | `quality_data_product` | resource | `synq.dataproducts.v2.DataproductsService`: `Upsert`, `BatchGet`, `Delete` | 0.2 |
 | `quality_domain` | resource | `synq.domains.v2.DomainsService`: `Upsert`, `BatchGet`, `Delete` | 0.2 |
 | `quality_alert` | resource | `synq.alerts.services.v2.AlertsService`: `Upsert`, `BatchGet`, `Delete` | 0.3 |
@@ -160,14 +160,14 @@ The CRUD, import and plan code of the two resources, with the tests of `AGENTS.m
 ### WP5 Data sources `quality_user` and `quality_entity`: done
 
 - `quality_user`: by `email`. If the response has no user, fail with an error that names the email.
-- `quality_entity`: by `path`, or by database coordinates. Send `check_existence = true`. If the asset does not exist, fail.
+- `quality_entity`: by `sql_fqn`, or by the coordinates of one identifier arm. Send `check_existence = true`. If the asset does not exist, fail. The `id` is the opaque entity id.
 
 ### WP6 Release 0.1: in progress
 
 The CI, acceptance and release workflows, Dependabot, README, CONTRIBUTING and SECURITY are done. They have not run, as the repository has no GitHub remote yet. Before the first release:
 
 - Create the repository secrets `GPG_PRIVATE_KEY` and `PASSPHRASE`.
-- Create the environment `acceptance` with the secrets `QUALITY_CLIENT_ID` and `QUALITY_CLIENT_SECRET`, and the vars `QUALITY_REGION` or `QUALITY_API_ENDPOINT`, `QUALITY_TEST_USER_EMAIL`, `QUALITY_TEST_ENTITY_PATH` and `QUALITY_TEST_DOMAIN_ID`.
+- Create the environment `acceptance` with the secrets `QUALITY_CLIENT_ID` and `QUALITY_CLIENT_SECRET`, and the vars `QUALITY_REGION` or `QUALITY_API_ENDPOINT`, `QUALITY_TEST_USER_EMAIL`, `QUALITY_TEST_SQL_FQN` and `QUALITY_TEST_DOMAIN_ID`.
 - Turn on private vulnerability reporting.
 - Wait until the server change of A1 and A3 runs in every region.
 
@@ -225,7 +225,14 @@ These decisions change or add to the design spec.
 | The `resolver_ql` semantic equality gets its client from a package-level hook that `Configure` sets. | The framework gives the equality check no provider data. OpenTofu starts one provider process for each provider configuration. |
 | If `TranslateResolverQl` fails, the equality check compares the plain texts and logs at debug level. | A plan must not fail or warn because of a lookup for a diff. |
 | The plan check makes an error of every gRPC code that § WP3 does not name. | The apply fails with the same code. |
-| `quality_entity` has one nested attribute for each identifier arm, except `monitor`, `dataproduct`, `saved_view` and `sql_mesh_audit`. The resolved path goes to `resolved_path`. | A configured `path` must not change in the state. The left out arms are not assets. |
+| `quality_entity` has one nested attribute for each identifier arm, except `monitor`, `dataproduct`, `saved_view`, `sql_mesh_audit` and `synq_path`. | The left out arms are not assets. The `synq_path` arm carries an opaque entity id, and a user who has one needs no lookup. |
+| An entity id is opaque. The provider never builds or parses one. A user gets it from a lookup (`quality_entity`) and passes it as it is. | The API can change the form of an entity id. |
+| No attribute takes or gives a Coalesce Quality path. `quality_entity` has no `path`, `resolved_path` or `identity_paths`. | A path invites a user to construct it. |
+| The `id` of `quality_entity` is the `entity_id` of the resolve response. If the response has none, the read fails. `identity_entity_ids` gives the entity ids of the identity group. | The provider gives no path in its place. |
+| `quality_entity` takes `sql_fqn`, with the optional `connection_id` and `data_platform_type`. It calls `BatchIdsByCoordinates`, then `BatchResolveIdentifiers` with the entity id in the `synq_path` arm. | Users know the SQL name of a table. The second call checks that the asset exists and gives its identity group. |
+| If more than one table has the `sql_fqn`, the read fails and lists the `connection_id`, `data_platform_type` and `instance_name` of each one. If a table has more than one identifier, the entity id of its `*_table` identifier wins, else the first. | The provider does not select a table at random. The warehouse table is the asset that the SQL name names. |
+| The `entity_id` of a data product part stays. Its description tells the user to get it from `quality_entity`. | A pinned asset needs an entity id, and the lookup gives it. |
+| `tfschema.yaml` has `description`. It replaces the proto comment of an attribute. | Some proto comments tell the user to pass other id forms. The provider tells the user to pass the `id` of the resource. |
 | `quality_user` leaves out `etag`, `membership_etag` and `last_login_at`. | They are not useful in HCL, and `last_login_at` changes on every sign-in. |
 | `tofu import` of a `quality_user` takes the email. The `id` stays the user UUID. | `GetByEmail` is the only read that returns workspace members only. |
 | The `first_name` and `last_name` of a `quality_user` are computed only. | `BatchSetUserRoles` ignores the names of a user that exists, so a configured name would show a change on every plan. |

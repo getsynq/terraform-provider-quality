@@ -20,6 +20,7 @@ import (
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/dataproducts/v2/dataproductsv2grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/domains/members/v1/membersv1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/domains/v2/domainsv2grpc"
+	"buf.build/gen/go/getsynq/api/grpc/go/synq/entities/coordinates/v1/coordinatesv1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/entities/resolve/v1/resolvev1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/owners/v1/ownersv1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/queries/v1/queriesv1grpc"
@@ -27,6 +28,7 @@ import (
 	alertsv2 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/alerts/v2"
 	dataproductsv2 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/dataproducts/v2"
 	domainsv2 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/domains/v2"
+	coordinatesv1 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/entities/coordinates/v1"
 	ownersv1 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/owners/v1"
 	usersv1 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/users/v1"
 	"google.golang.org/grpc"
@@ -57,6 +59,8 @@ type Server struct {
 	callerUserID string
 	entities     map[string]bool   // known paths
 	aliases      map[string]string // identifier key -> path
+	sqlTables    map[string][]*coordinatesv1.DatabaseCoordinates
+	noEntityIDs  bool
 
 	ownersSrv
 	dataproductsSrv
@@ -66,6 +70,7 @@ type Server struct {
 	usersSrv
 	resolveSrv
 	queriesSrv
+	coordinatesSrv
 }
 
 // New returns an empty fake with the namespace rules of the current server.
@@ -82,6 +87,7 @@ func New() *Server {
 		users:        map[string]*usersv1.User{},
 		entities:     map[string]bool{},
 		aliases:      map[string]string{},
+		sqlTables:    map[string][]*coordinatesv1.DatabaseCoordinates{},
 	}
 	s.ownersSrv.s = s
 	s.dataproductsSrv.s = s
@@ -91,6 +97,7 @@ func New() *Server {
 	s.usersSrv.s = s
 	s.resolveSrv.s = s
 	s.queriesSrv.s = s
+	s.coordinatesSrv.s = s
 	return s
 }
 
@@ -104,6 +111,7 @@ func (s *Server) Register(g *grpc.Server) {
 	usersv1grpc.RegisterUsersServiceServer(g, &s.usersSrv)
 	resolvev1grpc.RegisterIdentifierResolveServiceServer(g, &s.resolveSrv)
 	queriesv1grpc.RegisterQueriesServiceServer(g, &s.queriesSrv)
+	coordinatesv1grpc.RegisterDatabaseCoordinatesServiceServer(g, &s.coordinatesSrv)
 }
 
 // Start starts the fake on a bufconn listener and returns it with a client
