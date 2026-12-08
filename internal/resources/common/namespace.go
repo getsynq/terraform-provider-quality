@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -88,4 +89,35 @@ func (namespaceModifier) PlanModifyString(_ context.Context, req planmodifier.St
 		return
 	}
 	resp.PlanValue = types.StringValue(Namespace)
+}
+
+// WithNamespacePlan adds NamespacePlanModifier to the computed config_namespace
+// attribute of a generated schema. It panics if the schema has no such string
+// attribute, as that is a bug in tfschema.yaml.
+func WithNamespacePlan(s schema.Schema) schema.Schema {
+	a, ok := s.Attributes["config_namespace"].(schema.StringAttribute)
+	if !ok {
+		panic("the schema has no config_namespace string attribute")
+	}
+	a.PlanModifiers = append(append([]planmodifier.String(nil), a.PlanModifiers...), NamespacePlanModifier())
+	a.Description += "\n\nThe provider always writes `" + Namespace + "`. After the import of an object " +
+		"with no config namespace, the plan shows this change once."
+	s.Attributes["config_namespace"] = a
+	return s
+}
+
+// ReadNamespace gives the config_namespace attribute after a read. stored is
+// the namespace that the read returned, "" if the object has none.
+//
+// If stored is set, it is the value. If not, prior stays: null after an import,
+// so that the plan shows the adoption, and Namespace after a write to a server
+// that does not store namespaces yet, so that the plan converges.
+func ReadNamespace(prior types.String, stored string) types.String {
+	if stored != "" {
+		return types.StringValue(stored)
+	}
+	if prior.IsUnknown() {
+		return types.StringNull()
+	}
+	return prior
 }

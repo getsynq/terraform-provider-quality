@@ -51,7 +51,8 @@ type PlanCheck struct {
 }
 
 // CheckPlan runs the plan check of PLAN.md WP3 item 3. Call it from
-// ModifyPlan after SetIDOnCreate, with a request built from the plan.
+// ModifyPlan with a request built from the plan. On create, set the id of
+// the request with IDOrNew.
 //
 //   - INVALID_ARGUMENT and FAILED_PRECONDITION become errors on the plan.
 //   - ABORTED becomes an error that tells the user to refresh.
@@ -130,24 +131,54 @@ func ConfiguredUnknown(config, plan tftypes.Value) (bool, error) {
 	return found, nil
 }
 
-// SetIDOnCreate sets the id attribute of a create plan to a random UUID, so
-// that the plan check and the apply send the same id. It does nothing on an
-// update or a destroy, or if the plan already has a known id.
-// It returns the planned id.
-func SetIDOnCreate(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) (string, diag.Diagnostics) {
+// IDOrNew returns id if it is known, else a new random UUID.
+//
+// A create plan keeps the id unknown. OpenTofu and Terraform plan again during
+// the apply, and the second plan must give the same known values as the first.
+// So ModifyPlan cannot set a random id. On create, the plan check sends a UUID
+// of its own, and Create makes the UUID that it writes.
+func IDOrNew(id types.String) string {
+	if id.IsNull() || id.IsUnknown() || id.ValueString() == "" {
+		return uuid.NewString()
+	}
+	return id.ValueString()
+}
+
+// UpdatePlanned tells if an update plan changes the object, and sets the
+// planned etag. Call it from ModifyPlan after the attribute plan modifiers ran.
+//
+// A write changes the etag, so a change plans it unknown. The framework does
+// that only if the proposed state differs from the state, and not after a
+// plan modifier such as the adoption of config_namespace. The proposed state
+// can also differ while the plan modifiers give the stored value again, for
+// example for a nested object with no attributes. So the etag of a plan that
+// changes nothing else keeps its stored value.
+//
+// UpdatePlanned returns false on a create or a destroy.
+func UpdatePlanned(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) (bool, diag.Diagnostics) {
 	var diags diag.Diagnostics
-	if req.Plan.Raw.IsNull() {
-		return "", diags
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return false, diags
 	}
-	var id types.String
-	diags.Append(resp.Plan.GetAttribute(ctx, path.Root("id"), &id)...)
-	if diags.HasError() {
-		return "", diags
+	etagPath := tftypes.NewAttributePath().WithAttributeName("etag")
+	diffs, err := resp.Plan.Raw.Diff(req.State.Raw)
+	if err != nil {
+		diags.AddError("Cannot compare the plan with the state", err.Error())
+		return false, diags
 	}
-	if !req.State.Raw.IsNull() || !id.IsUnknown() {
-		return id.ValueString(), diags
+	changed := false
+	for _, d := range diffs {
+		if !d.Path.Equal(etagPath) {
+			changed = true
+			break
+		}
 	}
-	newID := uuid.NewString()
-	diags.Append(resp.Plan.SetAttribute(ctx, path.Root("id"), types.StringValue(newID))...)
-	return newID, diags
+	if changed {
+		diags.Append(resp.Plan.SetAttribute(ctx, path.Root("etag"), types.StringUnknown())...)
+		return true, diags
+	}
+	var etag types.String
+	diags.Append(req.State.GetAttribute(ctx, path.Root("etag"), &etag)...)
+	diags.Append(resp.Plan.SetAttribute(ctx, path.Root("etag"), etag)...)
+	return false, diags
 }
