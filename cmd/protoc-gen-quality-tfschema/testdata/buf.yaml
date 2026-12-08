@@ -1,0 +1,6 @@
+version: v2
+modules:
+  - path: proto
+deps:
+  # The commit of the protovalidate Go package in go.mod.
+  - buf.build/bufbuild/protovalidate:511051f7f4374c3ca873b53ae68a9288
