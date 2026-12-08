@@ -635,7 +635,11 @@ type Kitchen struct {
 	// - one item
 	// - another item
 	//   that continues
-	Commented     string `protobuf:"bytes,34,opt,name=commented,proto3" json:"commented,omitempty"`
+	Commented string `protobuf:"bytes,34,opt,name=commented,proto3" json:"commented,omitempty"`
+	// An API key. Write-only, masked on reads.
+	ApiKey *string `protobuf:"bytes,35,opt,name=api_key,json=apiKey,proto3,oneof" json:"api_key,omitempty"`
+	// Settings that the API keeps if a write omits them.
+	Settings      *Settings `protobuf:"bytes,36,opt,name=settings,proto3" json:"settings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -914,6 +918,20 @@ func (x *Kitchen) GetCommented() string {
 	return ""
 }
 
+func (x *Kitchen) GetApiKey() string {
+	if x != nil && x.ApiKey != nil {
+		return *x.ApiKey
+	}
+	return ""
+}
+
+func (x *Kitchen) GetSettings() *Settings {
+	if x != nil {
+		return x.Settings
+	}
+	return nil
+}
+
 func (x *Kitchen) SetText(v string) {
 	x.Text = v
 }
@@ -1053,6 +1071,14 @@ func (x *Kitchen) SetCommented(v string) {
 	x.Commented = v
 }
 
+func (x *Kitchen) SetApiKey(v string) {
+	x.ApiKey = &v
+}
+
+func (x *Kitchen) SetSettings(v *Settings) {
+	x.Settings = v
+}
+
 func (x *Kitchen) HasMaybeText() bool {
 	if x == nil {
 		return false
@@ -1132,6 +1158,20 @@ func (x *Kitchen) HasUnmappable() bool {
 	return x.Unmappable != nil
 }
 
+func (x *Kitchen) HasApiKey() bool {
+	if x == nil {
+		return false
+	}
+	return x.ApiKey != nil
+}
+
+func (x *Kitchen) HasSettings() bool {
+	if x == nil {
+		return false
+	}
+	return x.Settings != nil
+}
+
 func (x *Kitchen) ClearMaybeText() {
 	x.MaybeText = nil
 }
@@ -1178,6 +1218,14 @@ func (x *Kitchen) ClearCycle() {
 
 func (x *Kitchen) ClearUnmappable() {
 	x.Unmappable = nil
+}
+
+func (x *Kitchen) ClearApiKey() {
+	x.ApiKey = nil
+}
+
+func (x *Kitchen) ClearSettings() {
+	x.Settings = nil
 }
 
 const Kitchen_Choice_not_set_case case_Kitchen_Choice = 0
@@ -1252,6 +1300,10 @@ type Kitchen_builder struct {
 	// - another item
 	//   that continues
 	Commented string
+	// An API key. Write-only, masked on reads.
+	ApiKey *string
+	// Settings that the API keeps if a write omits them.
+	Settings *Settings
 }
 
 func (b0 Kitchen_builder) Build() *Kitchen {
@@ -1296,6 +1348,8 @@ func (b0 Kitchen_builder) Build() *Kitchen {
 	x.Cycle = b.Cycle
 	x.Unmappable = b.Unmappable
 	x.Commented = b.Commented
+	x.ApiKey = b.ApiKey
+	x.Settings = b.Settings
 	return m0
 }
 
@@ -1325,6 +1379,444 @@ func (*Kitchen_ByName) isKitchen_Choice() {}
 
 func (*Kitchen_ByNumber) isKitchen_Choice() {}
 
+type Settings struct {
+	state protoimpl.MessageState `protogen:"hybrid.v1"`
+	// A host.
+	Host  *string  `protobuf:"bytes,1,opt,name=host,proto3,oneof" json:"host,omitempty"`
+	Names []string `protobuf:"bytes,2,rep,name=names,proto3" json:"names,omitempty"`
+	// The main server.
+	Main  *Server `protobuf:"bytes,3,opt,name=main,proto3" json:"main,omitempty"`
+	Extra []*Part `protobuf:"bytes,4,rep,name=extra,proto3" json:"extra,omitempty"`
+	// How to sign in.
+	//
+	// Types that are valid to be assigned to Auth:
+	//
+	//	*Settings_Password
+	//	*Settings_Certificate
+	Auth          isSettings_Auth `protobuf_oneof:"auth"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Settings) Reset() {
+	*x = Settings{}
+	mi := &file_quality_test_v1_widget_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Settings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Settings) ProtoMessage() {}
+
+func (x *Settings) ProtoReflect() protoreflect.Message {
+	mi := &file_quality_test_v1_widget_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *Settings) GetHost() string {
+	if x != nil && x.Host != nil {
+		return *x.Host
+	}
+	return ""
+}
+
+func (x *Settings) GetNames() []string {
+	if x != nil {
+		return x.Names
+	}
+	return nil
+}
+
+func (x *Settings) GetMain() *Server {
+	if x != nil {
+		return x.Main
+	}
+	return nil
+}
+
+func (x *Settings) GetExtra() []*Part {
+	if x != nil {
+		return x.Extra
+	}
+	return nil
+}
+
+func (x *Settings) GetAuth() isSettings_Auth {
+	if x != nil {
+		return x.Auth
+	}
+	return nil
+}
+
+func (x *Settings) GetPassword() string {
+	if x != nil {
+		if x, ok := x.Auth.(*Settings_Password); ok {
+			return x.Password
+		}
+	}
+	return ""
+}
+
+func (x *Settings) GetCertificate() *Certificate {
+	if x != nil {
+		if x, ok := x.Auth.(*Settings_Certificate); ok {
+			return x.Certificate
+		}
+	}
+	return nil
+}
+
+func (x *Settings) SetHost(v string) {
+	x.Host = &v
+}
+
+func (x *Settings) SetNames(v []string) {
+	x.Names = v
+}
+
+func (x *Settings) SetMain(v *Server) {
+	x.Main = v
+}
+
+func (x *Settings) SetExtra(v []*Part) {
+	x.Extra = v
+}
+
+func (x *Settings) SetPassword(v string) {
+	x.Auth = &Settings_Password{v}
+}
+
+func (x *Settings) SetCertificate(v *Certificate) {
+	if v == nil {
+		x.Auth = nil
+		return
+	}
+	x.Auth = &Settings_Certificate{v}
+}
+
+func (x *Settings) HasHost() bool {
+	if x == nil {
+		return false
+	}
+	return x.Host != nil
+}
+
+func (x *Settings) HasMain() bool {
+	if x == nil {
+		return false
+	}
+	return x.Main != nil
+}
+
+func (x *Settings) HasAuth() bool {
+	if x == nil {
+		return false
+	}
+	return x.Auth != nil
+}
+
+func (x *Settings) HasPassword() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.Auth.(*Settings_Password)
+	return ok
+}
+
+func (x *Settings) HasCertificate() bool {
+	if x == nil {
+		return false
+	}
+	_, ok := x.Auth.(*Settings_Certificate)
+	return ok
+}
+
+func (x *Settings) ClearHost() {
+	x.Host = nil
+}
+
+func (x *Settings) ClearMain() {
+	x.Main = nil
+}
+
+func (x *Settings) ClearAuth() {
+	x.Auth = nil
+}
+
+func (x *Settings) ClearPassword() {
+	if _, ok := x.Auth.(*Settings_Password); ok {
+		x.Auth = nil
+	}
+}
+
+func (x *Settings) ClearCertificate() {
+	if _, ok := x.Auth.(*Settings_Certificate); ok {
+		x.Auth = nil
+	}
+}
+
+const Settings_Auth_not_set_case case_Settings_Auth = 0
+const Settings_Password_case case_Settings_Auth = 5
+const Settings_Certificate_case case_Settings_Auth = 6
+
+func (x *Settings) WhichAuth() case_Settings_Auth {
+	if x == nil {
+		return Settings_Auth_not_set_case
+	}
+	switch x.Auth.(type) {
+	case *Settings_Password:
+		return Settings_Password_case
+	case *Settings_Certificate:
+		return Settings_Certificate_case
+	default:
+		return Settings_Auth_not_set_case
+	}
+}
+
+type Settings_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// A host.
+	Host  *string
+	Names []string
+	// The main server.
+	Main  *Server
+	Extra []*Part
+	// How to sign in.
+
+	// Fields of oneof Auth:
+	// A password. Write-only, masked on reads.
+	Password *string
+	// A certificate.
+	Certificate *Certificate
+	// -- end of Auth
+}
+
+func (b0 Settings_builder) Build() *Settings {
+	m0 := &Settings{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.Host = b.Host
+	x.Names = b.Names
+	x.Main = b.Main
+	x.Extra = b.Extra
+	if b.Password != nil {
+		x.Auth = &Settings_Password{*b.Password}
+	}
+	if b.Certificate != nil {
+		x.Auth = &Settings_Certificate{b.Certificate}
+	}
+	return m0
+}
+
+type case_Settings_Auth protoreflect.FieldNumber
+
+func (x case_Settings_Auth) String() string {
+	md := file_quality_test_v1_widget_proto_msgTypes[4].Descriptor()
+	if x == 0 {
+		return "not set"
+	}
+	return protoimpl.X.MessageFieldStringOf(md, protoreflect.FieldNumber(x))
+}
+
+type isSettings_Auth interface {
+	isSettings_Auth()
+}
+
+type Settings_Password struct {
+	// A password. Write-only, masked on reads.
+	Password string `protobuf:"bytes,5,opt,name=password,proto3,oneof"`
+}
+
+type Settings_Certificate struct {
+	// A certificate.
+	Certificate *Certificate `protobuf:"bytes,6,opt,name=certificate,proto3,oneof"`
+}
+
+func (*Settings_Password) isSettings_Auth() {}
+
+func (*Settings_Certificate) isSettings_Auth() {}
+
+type Server struct {
+	state protoimpl.MessageState `protogen:"hybrid.v1"`
+	// Name of the server.
+	Name          string   `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Notes         []string `protobuf:"bytes,2,rep,name=notes,proto3" json:"notes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Server) Reset() {
+	*x = Server{}
+	mi := &file_quality_test_v1_widget_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Server) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Server) ProtoMessage() {}
+
+func (x *Server) ProtoReflect() protoreflect.Message {
+	mi := &file_quality_test_v1_widget_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *Server) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Server) GetNotes() []string {
+	if x != nil {
+		return x.Notes
+	}
+	return nil
+}
+
+func (x *Server) SetName(v string) {
+	x.Name = v
+}
+
+func (x *Server) SetNotes(v []string) {
+	x.Notes = v
+}
+
+type Server_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// Name of the server.
+	Name  string
+	Notes []string
+}
+
+func (b0 Server_builder) Build() *Server {
+	m0 := &Server{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.Name = b.Name
+	x.Notes = b.Notes
+	return m0
+}
+
+type Certificate struct {
+	state protoimpl.MessageState `protogen:"hybrid.v1"`
+	// The public part.
+	PublicPem *string `protobuf:"bytes,1,opt,name=public_pem,json=publicPem,proto3,oneof" json:"public_pem,omitempty"`
+	// The private key. Write-only, masked on reads.
+	PrivateKey    *string `protobuf:"bytes,2,opt,name=private_key,json=privateKey,proto3,oneof" json:"private_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Certificate) Reset() {
+	*x = Certificate{}
+	mi := &file_quality_test_v1_widget_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Certificate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Certificate) ProtoMessage() {}
+
+func (x *Certificate) ProtoReflect() protoreflect.Message {
+	mi := &file_quality_test_v1_widget_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+func (x *Certificate) GetPublicPem() string {
+	if x != nil && x.PublicPem != nil {
+		return *x.PublicPem
+	}
+	return ""
+}
+
+func (x *Certificate) GetPrivateKey() string {
+	if x != nil && x.PrivateKey != nil {
+		return *x.PrivateKey
+	}
+	return ""
+}
+
+func (x *Certificate) SetPublicPem(v string) {
+	x.PublicPem = &v
+}
+
+func (x *Certificate) SetPrivateKey(v string) {
+	x.PrivateKey = &v
+}
+
+func (x *Certificate) HasPublicPem() bool {
+	if x == nil {
+		return false
+	}
+	return x.PublicPem != nil
+}
+
+func (x *Certificate) HasPrivateKey() bool {
+	if x == nil {
+		return false
+	}
+	return x.PrivateKey != nil
+}
+
+func (x *Certificate) ClearPublicPem() {
+	x.PublicPem = nil
+}
+
+func (x *Certificate) ClearPrivateKey() {
+	x.PrivateKey = nil
+}
+
+type Certificate_builder struct {
+	_ [0]func() // Prevents comparability and use of unkeyed literals for the builder.
+
+	// The public part.
+	PublicPem *string
+	// The private key. Write-only, masked on reads.
+	PrivateKey *string
+}
+
+func (b0 Certificate_builder) Build() *Certificate {
+	m0 := &Certificate{}
+	b, x := &b0, m0
+	_, _ = b, x
+	x.PublicPem = b.PublicPem
+	x.PrivateKey = b.PrivateKey
+	return m0
+}
+
 // A part of a kitchen.
 type Part struct {
 	state protoimpl.MessageState `protogen:"hybrid.v1"`
@@ -1337,7 +1829,7 @@ type Part struct {
 
 func (x *Part) Reset() {
 	*x = Part{}
-	mi := &file_quality_test_v1_widget_proto_msgTypes[4]
+	mi := &file_quality_test_v1_widget_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1349,7 +1841,7 @@ func (x *Part) String() string {
 func (*Part) ProtoMessage() {}
 
 func (x *Part) ProtoReflect() protoreflect.Message {
-	mi := &file_quality_test_v1_widget_proto_msgTypes[4]
+	mi := &file_quality_test_v1_widget_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1416,7 +1908,7 @@ type Target struct {
 
 func (x *Target) Reset() {
 	*x = Target{}
-	mi := &file_quality_test_v1_widget_proto_msgTypes[5]
+	mi := &file_quality_test_v1_widget_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1428,7 +1920,7 @@ func (x *Target) String() string {
 func (*Target) ProtoMessage() {}
 
 func (x *Target) ProtoReflect() protoreflect.Message {
-	mi := &file_quality_test_v1_widget_proto_msgTypes[5]
+	mi := &file_quality_test_v1_widget_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1601,7 +2093,7 @@ func (b0 Target_builder) Build() *Target {
 type case_Target_Kind protoreflect.FieldNumber
 
 func (x case_Target_Kind) String() string {
-	md := file_quality_test_v1_widget_proto_msgTypes[5].Descriptor()
+	md := file_quality_test_v1_widget_proto_msgTypes[8].Descriptor()
 	if x == 0 {
 		return "not set"
 	}
@@ -1644,7 +2136,7 @@ type Cycle struct {
 
 func (x *Cycle) Reset() {
 	*x = Cycle{}
-	mi := &file_quality_test_v1_widget_proto_msgTypes[6]
+	mi := &file_quality_test_v1_widget_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1656,7 +2148,7 @@ func (x *Cycle) String() string {
 func (*Cycle) ProtoMessage() {}
 
 func (x *Cycle) ProtoReflect() protoreflect.Message {
-	mi := &file_quality_test_v1_widget_proto_msgTypes[6]
+	mi := &file_quality_test_v1_widget_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1725,7 +2217,7 @@ type Actor struct {
 
 func (x *Actor) Reset() {
 	*x = Actor{}
-	mi := &file_quality_test_v1_widget_proto_msgTypes[7]
+	mi := &file_quality_test_v1_widget_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1737,7 +2229,7 @@ func (x *Actor) String() string {
 func (*Actor) ProtoMessage() {}
 
 func (x *Actor) ProtoReflect() protoreflect.Message {
-	mi := &file_quality_test_v1_widget_proto_msgTypes[7]
+	mi := &file_quality_test_v1_widget_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1782,7 +2274,7 @@ type Target_Empty struct {
 
 func (x *Target_Empty) Reset() {
 	*x = Target_Empty{}
-	mi := &file_quality_test_v1_widget_proto_msgTypes[10]
+	mi := &file_quality_test_v1_widget_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1794,7 +2286,7 @@ func (x *Target_Empty) String() string {
 func (*Target_Empty) ProtoMessage() {}
 
 func (x *Target_Empty) ProtoReflect() protoreflect.Message {
-	mi := &file_quality_test_v1_widget_proto_msgTypes[10]
+	mi := &file_quality_test_v1_widget_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1850,7 +2342,7 @@ const file_quality_test_v1_widget_proto_rawDesc = "" +
 	"\rvalidate_only\x18\b \x01(\bR\fvalidateOnlyB\a\n" +
 	"\x05_nameB\a\n" +
 	"\x05_tagsB\a\n" +
-	"\x05_etag\"\xe4\v\n" +
+	"\x05_etag\"\xc5\f\n" +
 	"\aKitchen\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\"\n" +
 	"\n" +
@@ -1892,7 +2384,9 @@ const file_quality_test_v1_widget_proto_rawDesc = "" +
 	"\n" +
 	"unmappable\x18! \x01(\v2\x14.google.protobuf.AnyR\n" +
 	"unmappable\x12\x1c\n" +
-	"\tcommented\x18\" \x01(\tR\tcommented\x1a<\n" +
+	"\tcommented\x18\" \x01(\tR\tcommented\x12\x1c\n" +
+	"\aapi_key\x18# \x01(\tH\x02R\x06apiKey\x88\x01\x01\x125\n" +
+	"\bsettings\x18$ \x01(\v2\x19.quality.test.v1.SettingsR\bsettings\x1a<\n" +
 	"\x0eLabelsMapEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1aU\n" +
@@ -1902,7 +2396,28 @@ const file_quality_test_v1_widget_proto_rawDesc = "" +
 	"\x04left\n" +
 	"\x05right\x10\x01B\b\n" +
 	"\x06choiceB\r\n" +
-	"\v_maybe_text\"9\n" +
+	"\v_maybe_textB\n" +
+	"\n" +
+	"\b_api_key\"\x84\x02\n" +
+	"\bSettings\x12\x17\n" +
+	"\x04host\x18\x01 \x01(\tH\x01R\x04host\x88\x01\x01\x12\x14\n" +
+	"\x05names\x18\x02 \x03(\tR\x05names\x12+\n" +
+	"\x04main\x18\x03 \x01(\v2\x17.quality.test.v1.ServerR\x04main\x12+\n" +
+	"\x05extra\x18\x04 \x03(\v2\x15.quality.test.v1.PartR\x05extra\x12\x1c\n" +
+	"\bpassword\x18\x05 \x01(\tH\x00R\bpassword\x12@\n" +
+	"\vcertificate\x18\x06 \x01(\v2\x1c.quality.test.v1.CertificateH\x00R\vcertificateB\x06\n" +
+	"\x04authB\a\n" +
+	"\x05_host\"2\n" +
+	"\x06Server\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05notes\x18\x02 \x03(\tR\x05notes\"v\n" +
+	"\vCertificate\x12\"\n" +
+	"\n" +
+	"public_pem\x18\x01 \x01(\tH\x00R\tpublicPem\x88\x01\x01\x12$\n" +
+	"\vprivate_key\x18\x02 \x01(\tH\x01R\n" +
+	"privateKey\x88\x01\x01B\r\n" +
+	"\v_public_pemB\x0e\n" +
+	"\f_private_key\"9\n" +
 	"\x04Part\x12\x1b\n" +
 	"\x04name\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04name\x12\x14\n" +
 	"\x05notes\x18\x02 \x03(\tR\x05notes\"\x96\x01\n" +
@@ -1924,54 +2439,61 @@ const file_quality_test_v1_widget_proto_rawDesc = "" +
 	"COLOR_BLUE\x10\x02BfZdgithub.com/getsynq/terraform-provider-quality/cmd/protoc-gen-quality-tfschema/testdata/testpb;testpbb\x06proto3"
 
 var file_quality_test_v1_widget_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_quality_test_v1_widget_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_quality_test_v1_widget_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_quality_test_v1_widget_proto_goTypes = []any{
 	(Color)(0),                    // 0: quality.test.v1.Color
 	(*Widget)(nil),                // 1: quality.test.v1.Widget
 	(*TagList)(nil),               // 2: quality.test.v1.TagList
 	(*WidgetRequest)(nil),         // 3: quality.test.v1.WidgetRequest
 	(*Kitchen)(nil),               // 4: quality.test.v1.Kitchen
-	(*Part)(nil),                  // 5: quality.test.v1.Part
-	(*Target)(nil),                // 6: quality.test.v1.Target
-	(*Cycle)(nil),                 // 7: quality.test.v1.Cycle
-	(*Actor)(nil),                 // 8: quality.test.v1.Actor
-	nil,                           // 9: quality.test.v1.Kitchen.LabelsMapEntry
-	nil,                           // 10: quality.test.v1.Kitchen.PartsByNameEntry
-	(*Target_Empty)(nil),          // 11: quality.test.v1.Target.Empty
-	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),   // 13: google.protobuf.Duration
-	(*structpb.Struct)(nil),       // 14: google.protobuf.Struct
-	(*structpb.Value)(nil),        // 15: google.protobuf.Value
-	(*anypb.Any)(nil),             // 16: google.protobuf.Any
+	(*Settings)(nil),              // 5: quality.test.v1.Settings
+	(*Server)(nil),                // 6: quality.test.v1.Server
+	(*Certificate)(nil),           // 7: quality.test.v1.Certificate
+	(*Part)(nil),                  // 8: quality.test.v1.Part
+	(*Target)(nil),                // 9: quality.test.v1.Target
+	(*Cycle)(nil),                 // 10: quality.test.v1.Cycle
+	(*Actor)(nil),                 // 11: quality.test.v1.Actor
+	nil,                           // 12: quality.test.v1.Kitchen.LabelsMapEntry
+	nil,                           // 13: quality.test.v1.Kitchen.PartsByNameEntry
+	(*Target_Empty)(nil),          // 14: quality.test.v1.Target.Empty
+	(*timestamppb.Timestamp)(nil), // 15: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),   // 16: google.protobuf.Duration
+	(*structpb.Struct)(nil),       // 17: google.protobuf.Struct
+	(*structpb.Value)(nil),        // 18: google.protobuf.Value
+	(*anypb.Any)(nil),             // 19: google.protobuf.Any
 }
 var file_quality_test_v1_widget_proto_depIdxs = []int32{
 	4,  // 0: quality.test.v1.Widget.kitchen:type_name -> quality.test.v1.Kitchen
-	12, // 1: quality.test.v1.Widget.created_at:type_name -> google.protobuf.Timestamp
-	8,  // 2: quality.test.v1.Widget.created_by:type_name -> quality.test.v1.Actor
+	15, // 1: quality.test.v1.Widget.created_at:type_name -> google.protobuf.Timestamp
+	11, // 2: quality.test.v1.Widget.created_by:type_name -> quality.test.v1.Actor
 	2,  // 3: quality.test.v1.WidgetRequest.tags:type_name -> quality.test.v1.TagList
 	4,  // 4: quality.test.v1.WidgetRequest.kitchen:type_name -> quality.test.v1.Kitchen
 	0,  // 5: quality.test.v1.Kitchen.color:type_name -> quality.test.v1.Color
 	0,  // 6: quality.test.v1.Kitchen.colors:type_name -> quality.test.v1.Color
-	9,  // 7: quality.test.v1.Kitchen.labels_map:type_name -> quality.test.v1.Kitchen.LabelsMapEntry
-	10, // 8: quality.test.v1.Kitchen.parts_by_name:type_name -> quality.test.v1.Kitchen.PartsByNameEntry
-	5,  // 9: quality.test.v1.Kitchen.parts:type_name -> quality.test.v1.Part
-	12, // 10: quality.test.v1.Kitchen.starts_at:type_name -> google.protobuf.Timestamp
-	13, // 11: quality.test.v1.Kitchen.timeout:type_name -> google.protobuf.Duration
-	14, // 12: quality.test.v1.Kitchen.extra:type_name -> google.protobuf.Struct
-	15, // 13: quality.test.v1.Kitchen.any_value:type_name -> google.protobuf.Value
-	12, // 14: quality.test.v1.Kitchen.times:type_name -> google.protobuf.Timestamp
-	6,  // 15: quality.test.v1.Kitchen.target:type_name -> quality.test.v1.Target
-	7,  // 16: quality.test.v1.Kitchen.cycle:type_name -> quality.test.v1.Cycle
-	16, // 17: quality.test.v1.Kitchen.unmappable:type_name -> google.protobuf.Any
-	5,  // 18: quality.test.v1.Target.part:type_name -> quality.test.v1.Part
-	11, // 19: quality.test.v1.Target.none:type_name -> quality.test.v1.Target.Empty
-	7,  // 20: quality.test.v1.Cycle.next:type_name -> quality.test.v1.Cycle
-	5,  // 21: quality.test.v1.Kitchen.PartsByNameEntry.value:type_name -> quality.test.v1.Part
-	22, // [22:22] is the sub-list for method output_type
-	22, // [22:22] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	12, // 7: quality.test.v1.Kitchen.labels_map:type_name -> quality.test.v1.Kitchen.LabelsMapEntry
+	13, // 8: quality.test.v1.Kitchen.parts_by_name:type_name -> quality.test.v1.Kitchen.PartsByNameEntry
+	8,  // 9: quality.test.v1.Kitchen.parts:type_name -> quality.test.v1.Part
+	15, // 10: quality.test.v1.Kitchen.starts_at:type_name -> google.protobuf.Timestamp
+	16, // 11: quality.test.v1.Kitchen.timeout:type_name -> google.protobuf.Duration
+	17, // 12: quality.test.v1.Kitchen.extra:type_name -> google.protobuf.Struct
+	18, // 13: quality.test.v1.Kitchen.any_value:type_name -> google.protobuf.Value
+	15, // 14: quality.test.v1.Kitchen.times:type_name -> google.protobuf.Timestamp
+	9,  // 15: quality.test.v1.Kitchen.target:type_name -> quality.test.v1.Target
+	10, // 16: quality.test.v1.Kitchen.cycle:type_name -> quality.test.v1.Cycle
+	19, // 17: quality.test.v1.Kitchen.unmappable:type_name -> google.protobuf.Any
+	5,  // 18: quality.test.v1.Kitchen.settings:type_name -> quality.test.v1.Settings
+	6,  // 19: quality.test.v1.Settings.main:type_name -> quality.test.v1.Server
+	8,  // 20: quality.test.v1.Settings.extra:type_name -> quality.test.v1.Part
+	7,  // 21: quality.test.v1.Settings.certificate:type_name -> quality.test.v1.Certificate
+	8,  // 22: quality.test.v1.Target.part:type_name -> quality.test.v1.Part
+	14, // 23: quality.test.v1.Target.none:type_name -> quality.test.v1.Target.Empty
+	10, // 24: quality.test.v1.Cycle.next:type_name -> quality.test.v1.Cycle
+	8,  // 25: quality.test.v1.Kitchen.PartsByNameEntry.value:type_name -> quality.test.v1.Part
+	26, // [26:26] is the sub-list for method output_type
+	26, // [26:26] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_quality_test_v1_widget_proto_init() }
@@ -1984,7 +2506,12 @@ func file_quality_test_v1_widget_proto_init() {
 		(*Kitchen_ByName)(nil),
 		(*Kitchen_ByNumber)(nil),
 	}
-	file_quality_test_v1_widget_proto_msgTypes[5].OneofWrappers = []any{
+	file_quality_test_v1_widget_proto_msgTypes[4].OneofWrappers = []any{
+		(*Settings_Password)(nil),
+		(*Settings_Certificate)(nil),
+	}
+	file_quality_test_v1_widget_proto_msgTypes[6].OneofWrappers = []any{}
+	file_quality_test_v1_widget_proto_msgTypes[8].OneofWrappers = []any{
 		(*Target_Part)(nil),
 		(*Target_Url)(nil),
 		(*Target_None)(nil),
@@ -1995,7 +2522,7 @@ func file_quality_test_v1_widget_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_quality_test_v1_widget_proto_rawDesc), len(file_quality_test_v1_widget_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   11,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

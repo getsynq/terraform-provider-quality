@@ -179,6 +179,43 @@ func (e *emitter) root() {
 	e.fromProtoBody(o)
 	e.P("}")
 	e.P()
+
+	if len(e.res.WriteOnly) > 0 {
+		e.P("// WriteOnly returns the write-only attributes of ", e.res.Config.Name, ". FromProto")
+		e.P("// sets each `<field>_wo` and `<field>_wo_version` in a nested object to null.")
+		e.P("func WriteOnly() []", e.tfproto("WriteOnly"), " {")
+		e.P("return []", e.tfproto("WriteOnly"), "{")
+		for _, w := range e.res.WriteOnly {
+			parentPath := ""
+			for i, n := range w.Attrs[:len(w.Attrs)-1] {
+				if i == 0 {
+					parentPath = e.path("Root") + "(" + strconv.Quote(n) + ")"
+				} else {
+					parentPath += ".AtName(" + strconv.Quote(n) + ")"
+				}
+			}
+			at := func(name string) string {
+				if parentPath == "" {
+					return e.path("Root") + "(" + strconv.Quote(name) + ")"
+				}
+				return parentPath + ".AtName(" + strconv.Quote(name) + ")"
+			}
+			last := w.Attrs[len(w.Attrs)-1]
+			value := at(last)
+			fields := make([]string, len(w.Fields))
+			for i, f := range w.Fields {
+				fields[i] = strconv.Quote(f)
+			}
+			e.P("{")
+			e.P("Value: ", value, ",")
+			e.P("Version: ", at(last+"_version"), ",")
+			e.P("Fields: []", e.q("google.golang.org/protobuf/reflect/protoreflect", "Name"), "{", strings.Join(fields, ", "), "},")
+			e.P("},")
+		}
+		e.P("}")
+		e.P("}")
+		e.P()
+	}
 }
 
 func (e *emitter) object(o *Object) {
@@ -388,6 +425,10 @@ func (e *emitter) attribute(a *Attr) {
 	}
 	if a.Computed {
 		e.P("Computed: true,")
+	}
+	if a.WriteOnly {
+		e.P("WriteOnly: true,")
+		e.P("Sensitive: true,")
 	}
 	for _, x := range extra {
 		e.P(x, ",")

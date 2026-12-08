@@ -25,13 +25,16 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/float64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listdefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapdefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -161,6 +164,28 @@ func (m *Model) FromProto(ctx context.Context, msg *testpb.Widget) diag.Diagnost
 	m.ParentId = types.StringValue(msg.GetParentId())
 	m.EntityId = types.StringValue(msg.GetEntityId())
 	return diags
+}
+
+// WriteOnly returns the write-only attributes of quality_widget. FromProto
+// sets each `<field>_wo` and `<field>_wo_version` in a nested object to null.
+func WriteOnly() []tfproto.WriteOnly {
+	return []tfproto.WriteOnly{
+		{
+			Value:   path.Root("kitchen").AtName("api_key_wo"),
+			Version: path.Root("kitchen").AtName("api_key_wo_version"),
+			Fields:  []protoreflect.Name{"kitchen", "api_key"},
+		},
+		{
+			Value:   path.Root("kitchen").AtName("settings").AtName("password_wo"),
+			Version: path.Root("kitchen").AtName("settings").AtName("password_wo_version"),
+			Fields:  []protoreflect.Name{"kitchen", "settings", "password"},
+		},
+		{
+			Value:   path.Root("kitchen").AtName("settings").AtName("certificate").AtName("private_key_wo"),
+			Version: path.Root("kitchen").AtName("settings").AtName("certificate").AtName("private_key_wo_version"),
+			Fields:  []protoreflect.Name{"kitchen", "settings", "certificate", "private_key"},
+		},
+	}
 }
 
 // PartAttributes returns the attributes of quality.test.v1.Part.
@@ -497,6 +522,373 @@ func CycleObjectFromProto(ctx context.Context, msg *testpb.Cycle) (types.Object,
 	return v, diags
 }
 
+// ServerAttributes returns the attributes of quality.test.v1.Server.
+func ServerAttributes() map[string]schema.Attribute {
+	return map[string]schema.Attribute{
+		"name": schema.StringAttribute{
+			Description:   "Name of the server.",
+			Optional:      true,
+			Computed:      true,
+			PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+		},
+		"notes": schema.ListAttribute{
+			Optional:      true,
+			Computed:      true,
+			ElementType:   types.StringType,
+			PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
+		},
+	}
+}
+
+// ServerModel is the model of quality.test.v1.Server.
+type ServerModel struct {
+	Name  types.String `tfsdk:"name"`
+	Notes types.List   `tfsdk:"notes"`
+}
+
+// AttrTypes returns the attribute types of ServerModel.
+func (ServerModel) AttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"name":  types.StringType,
+		"notes": types.ListType{ElemType: types.StringType},
+	}
+}
+
+// ToProto converts the model to quality.test.v1.Server. It does not set a
+// field whose attribute is null or unknown.
+func (m ServerModel) ToProto(ctx context.Context, p path.Path) (*testpb.Server, diag.Diagnostics) {
+	var diags diag.Diagnostics
+	msg := new(testpb.Server)
+	if !m.Name.IsNull() && !m.Name.IsUnknown() {
+		msg.SetName(m.Name.ValueString())
+	}
+	if !m.Notes.IsNull() && !m.Notes.IsUnknown() {
+		v, d := tfproto.ListToProto(p.AtName("notes"), m.Notes, tfproto.Elem(func(p path.Path, v types.String) (string, diag.Diagnostics) {
+			return v.ValueString(), nil
+		}))
+		diags.Append(d...)
+		msg.SetNotes(v)
+	}
+	return msg, diags
+}
+
+// FromProto sets the model from quality.test.v1.Server.
+func (m *ServerModel) FromProto(ctx context.Context, msg *testpb.Server) diag.Diagnostics {
+	var diags diag.Diagnostics
+	m.Name = types.StringValue(msg.GetName())
+	{
+		v, d := tfproto.ListFromProto(types.StringType, msg.GetNotes(), func(x string) (attr.Value, diag.Diagnostics) {
+			return types.StringValue(x), nil
+		})
+		diags.Append(d...)
+		m.Notes = v
+	}
+	return diags
+}
+
+// ServerObjectToProto converts an object value. A null or unknown value gives nil.
+func ServerObjectToProto(ctx context.Context, p path.Path, v types.Object) (*testpb.Server, diag.Diagnostics) {
+	if v.IsNull() || v.IsUnknown() {
+		return nil, nil
+	}
+	var m ServerModel
+	diags := v.As(ctx, &m, basetypes.ObjectAsOptions{})
+	if diags.HasError() {
+		return nil, diags
+	}
+	msg, d := m.ToProto(ctx, p)
+	diags.Append(d...)
+	return msg, diags
+}
+
+// ServerObjectFromProto converts a message to an object value. A nil message gives null.
+func ServerObjectFromProto(ctx context.Context, msg *testpb.Server) (types.Object, diag.Diagnostics) {
+	if msg == nil {
+		return types.ObjectNull(ServerModel{}.AttrTypes()), nil
+	}
+	var m ServerModel
+	diags := m.FromProto(ctx, msg)
+	if diags.HasError() {
+		return types.ObjectNull(ServerModel{}.AttrTypes()), diags
+	}
+	v, d := types.ObjectValueFrom(ctx, ServerModel{}.AttrTypes(), m)
+	diags.Append(d...)
+	return v, diags
+}
+
+// CertificateAttributes returns the attributes of quality.test.v1.Certificate.
+func CertificateAttributes() map[string]schema.Attribute {
+	return map[string]schema.Attribute{
+		"public_pem": schema.StringAttribute{
+			Description:   "The public part.",
+			Optional:      true,
+			Computed:      true,
+			PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+		},
+		"private_key_wo": schema.StringAttribute{
+			Description: "The private key. Write-only, masked on reads.\n\nWrite-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `private_key_wo_version` changed.",
+			Optional:    true,
+			WriteOnly:   true,
+			Sensitive:   true,
+		},
+		"private_key_wo_version": schema.Int64Attribute{
+			Description: "The version of `private_key_wo`. The provider sends `private_key_wo` on create, and on an update only if this number changed. To send `private_key_wo` again, for example after a rotation of the secret, change this number.",
+			Optional:    true,
+		},
+	}
+}
+
+// CertificateModel is the model of quality.test.v1.Certificate.
+type CertificateModel struct {
+	PublicPem           types.String `tfsdk:"public_pem"`
+	PrivateKeyWo        types.String `tfsdk:"private_key_wo"`
+	PrivateKeyWoVersion types.Int64  `tfsdk:"private_key_wo_version"`
+}
+
+// AttrTypes returns the attribute types of CertificateModel.
+func (CertificateModel) AttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"public_pem":             types.StringType,
+		"private_key_wo":         types.StringType,
+		"private_key_wo_version": types.Int64Type,
+	}
+}
+
+// ToProto converts the model to quality.test.v1.Certificate. It does not set a
+// field whose attribute is null or unknown.
+func (m CertificateModel) ToProto(ctx context.Context, p path.Path) (*testpb.Certificate, diag.Diagnostics) {
+	var diags diag.Diagnostics
+	msg := new(testpb.Certificate)
+	if !m.PublicPem.IsNull() && !m.PublicPem.IsUnknown() {
+		msg.SetPublicPem(m.PublicPem.ValueString())
+	}
+	if !m.PrivateKeyWo.IsNull() && !m.PrivateKeyWo.IsUnknown() {
+		msg.SetPrivateKey(m.PrivateKeyWo.ValueString())
+	}
+	return msg, diags
+}
+
+// FromProto sets the model from quality.test.v1.Certificate.
+func (m *CertificateModel) FromProto(ctx context.Context, msg *testpb.Certificate) diag.Diagnostics {
+	var diags diag.Diagnostics
+	if !msg.HasPublicPem() {
+		m.PublicPem = types.StringNull()
+	} else {
+		m.PublicPem = types.StringValue(msg.GetPublicPem())
+	}
+	return diags
+}
+
+// CertificateObjectToProto converts an object value. A null or unknown value gives nil.
+func CertificateObjectToProto(ctx context.Context, p path.Path, v types.Object) (*testpb.Certificate, diag.Diagnostics) {
+	if v.IsNull() || v.IsUnknown() {
+		return nil, nil
+	}
+	var m CertificateModel
+	diags := v.As(ctx, &m, basetypes.ObjectAsOptions{})
+	if diags.HasError() {
+		return nil, diags
+	}
+	msg, d := m.ToProto(ctx, p)
+	diags.Append(d...)
+	return msg, diags
+}
+
+// CertificateObjectFromProto converts a message to an object value. A nil message gives null.
+func CertificateObjectFromProto(ctx context.Context, msg *testpb.Certificate) (types.Object, diag.Diagnostics) {
+	if msg == nil {
+		return types.ObjectNull(CertificateModel{}.AttrTypes()), nil
+	}
+	var m CertificateModel
+	diags := m.FromProto(ctx, msg)
+	if diags.HasError() {
+		return types.ObjectNull(CertificateModel{}.AttrTypes()), diags
+	}
+	v, d := types.ObjectValueFrom(ctx, CertificateModel{}.AttrTypes(), m)
+	diags.Append(d...)
+	return v, diags
+}
+
+// SettingsAttributes returns the attributes of quality.test.v1.Settings.
+func SettingsAttributes() map[string]schema.Attribute {
+	return map[string]schema.Attribute{
+		"host": schema.StringAttribute{
+			Description:   "A host.",
+			Optional:      true,
+			Computed:      true,
+			PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+		},
+		"names": schema.ListAttribute{
+			Optional:      true,
+			Computed:      true,
+			ElementType:   types.StringType,
+			PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
+		},
+		"main": schema.SingleNestedAttribute{
+			Description:   "The main server.",
+			Optional:      true,
+			Computed:      true,
+			Attributes:    ServerAttributes(),
+			PlanModifiers: []planmodifier.Object{objectplanmodifier.UseStateForUnknown()},
+		},
+		"extra": schema.ListNestedAttribute{
+			Description:   "A part of a kitchen.",
+			Optional:      true,
+			Computed:      true,
+			NestedObject:  schema.NestedAttributeObject{Attributes: PartAttributes()},
+			PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
+		},
+		"password_wo": schema.StringAttribute{
+			Description: "A password. Write-only, masked on reads.\n\nWrite-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `password_wo_version` changed.\n\nSet at most one of `password_wo`, `certificate`.",
+			Optional:    true,
+			WriteOnly:   true,
+			Sensitive:   true,
+			Validators:  []validator.String{stringvalidator.ConflictsWith(path.MatchRelative().AtParent().AtName("certificate"))},
+		},
+		"password_wo_version": schema.Int64Attribute{
+			Description: "The version of `password_wo`. The provider sends `password_wo` on create, and on an update only if this number changed. To send `password_wo` again, for example after a rotation of the secret, change this number.",
+			Optional:    true,
+		},
+		"certificate": schema.SingleNestedAttribute{
+			Description: "A certificate.\n\nSet at most one of `password_wo`, `certificate`.",
+			Optional:    true,
+			Attributes:  CertificateAttributes(),
+			Validators:  []validator.Object{objectvalidator.ConflictsWith(path.MatchRelative().AtParent().AtName("password_wo"))},
+		},
+	}
+}
+
+// SettingsModel is the model of quality.test.v1.Settings.
+type SettingsModel struct {
+	Host              types.String `tfsdk:"host"`
+	Names             types.List   `tfsdk:"names"`
+	Main              types.Object `tfsdk:"main"`
+	Extra             types.List   `tfsdk:"extra"`
+	PasswordWo        types.String `tfsdk:"password_wo"`
+	PasswordWoVersion types.Int64  `tfsdk:"password_wo_version"`
+	Certificate       types.Object `tfsdk:"certificate"`
+}
+
+// AttrTypes returns the attribute types of SettingsModel.
+func (SettingsModel) AttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"host":                types.StringType,
+		"names":               types.ListType{ElemType: types.StringType},
+		"main":                types.ObjectType{AttrTypes: ServerModel{}.AttrTypes()},
+		"extra":               types.ListType{ElemType: types.ObjectType{AttrTypes: PartModel{}.AttrTypes()}},
+		"password_wo":         types.StringType,
+		"password_wo_version": types.Int64Type,
+		"certificate":         types.ObjectType{AttrTypes: CertificateModel{}.AttrTypes()},
+	}
+}
+
+// ToProto converts the model to quality.test.v1.Settings. It does not set a
+// field whose attribute is null or unknown.
+func (m SettingsModel) ToProto(ctx context.Context, p path.Path) (*testpb.Settings, diag.Diagnostics) {
+	var diags diag.Diagnostics
+	msg := new(testpb.Settings)
+	if !m.Host.IsNull() && !m.Host.IsUnknown() {
+		msg.SetHost(m.Host.ValueString())
+	}
+	if !m.Names.IsNull() && !m.Names.IsUnknown() {
+		v, d := tfproto.ListToProto(p.AtName("names"), m.Names, tfproto.Elem(func(p path.Path, v types.String) (string, diag.Diagnostics) {
+			return v.ValueString(), nil
+		}))
+		diags.Append(d...)
+		msg.SetNames(v)
+	}
+	if !m.Main.IsNull() && !m.Main.IsUnknown() {
+		v, d := ServerObjectToProto(ctx, p.AtName("main"), m.Main)
+		diags.Append(d...)
+		msg.SetMain(v)
+	}
+	if !m.Extra.IsNull() && !m.Extra.IsUnknown() {
+		v, d := tfproto.ListToProto(p.AtName("extra"), m.Extra, tfproto.Elem(func(p path.Path, v types.Object) (*testpb.Part, diag.Diagnostics) {
+			return PartObjectToProto(ctx, p, v)
+		}))
+		diags.Append(d...)
+		msg.SetExtra(v)
+	}
+	if !m.PasswordWo.IsNull() && !m.PasswordWo.IsUnknown() {
+		msg.SetPassword(m.PasswordWo.ValueString())
+	}
+	if !m.Certificate.IsNull() && !m.Certificate.IsUnknown() {
+		v, d := CertificateObjectToProto(ctx, p.AtName("certificate"), m.Certificate)
+		diags.Append(d...)
+		msg.SetCertificate(v)
+	}
+	return msg, diags
+}
+
+// FromProto sets the model from quality.test.v1.Settings.
+func (m *SettingsModel) FromProto(ctx context.Context, msg *testpb.Settings) diag.Diagnostics {
+	var diags diag.Diagnostics
+	if !msg.HasHost() {
+		m.Host = types.StringNull()
+	} else {
+		m.Host = types.StringValue(msg.GetHost())
+	}
+	{
+		v, d := tfproto.ListFromProto(types.StringType, msg.GetNames(), func(x string) (attr.Value, diag.Diagnostics) {
+			return types.StringValue(x), nil
+		})
+		diags.Append(d...)
+		m.Names = v
+	}
+	if !msg.HasMain() {
+		m.Main = types.ObjectNull(ServerModel{}.AttrTypes())
+	} else {
+		v, d := ServerObjectFromProto(ctx, msg.GetMain())
+		diags.Append(d...)
+		m.Main = v
+	}
+	{
+		v, d := tfproto.ListFromProto(types.ObjectType{AttrTypes: PartModel{}.AttrTypes()}, msg.GetExtra(), func(x *testpb.Part) (attr.Value, diag.Diagnostics) {
+			return PartObjectFromProto(ctx, x)
+		})
+		diags.Append(d...)
+		m.Extra = v
+	}
+	if !msg.HasCertificate() {
+		m.Certificate = types.ObjectNull(CertificateModel{}.AttrTypes())
+	} else {
+		v, d := CertificateObjectFromProto(ctx, msg.GetCertificate())
+		diags.Append(d...)
+		m.Certificate = v
+	}
+	return diags
+}
+
+// SettingsObjectToProto converts an object value. A null or unknown value gives nil.
+func SettingsObjectToProto(ctx context.Context, p path.Path, v types.Object) (*testpb.Settings, diag.Diagnostics) {
+	if v.IsNull() || v.IsUnknown() {
+		return nil, nil
+	}
+	var m SettingsModel
+	diags := v.As(ctx, &m, basetypes.ObjectAsOptions{})
+	if diags.HasError() {
+		return nil, diags
+	}
+	msg, d := m.ToProto(ctx, p)
+	diags.Append(d...)
+	return msg, diags
+}
+
+// SettingsObjectFromProto converts a message to an object value. A nil message gives null.
+func SettingsObjectFromProto(ctx context.Context, msg *testpb.Settings) (types.Object, diag.Diagnostics) {
+	if msg == nil {
+		return types.ObjectNull(SettingsModel{}.AttrTypes()), nil
+	}
+	var m SettingsModel
+	diags := m.FromProto(ctx, msg)
+	if diags.HasError() {
+		return types.ObjectNull(SettingsModel{}.AttrTypes()), diags
+	}
+	v, d := types.ObjectValueFrom(ctx, SettingsModel{}.AttrTypes(), m)
+	diags.Append(d...)
+	return v, diags
+}
+
 // KitchenAttributes returns the attributes of quality.test.v1.Kitchen.
 func KitchenAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
@@ -677,82 +1069,103 @@ func KitchenAttributes() map[string]schema.Attribute {
 			Computed:    true,
 			Default:     stringdefault.StaticString(""),
 		},
+		"api_key_wo": schema.StringAttribute{
+			Description: "An API key. Write-only, masked on reads.\n\nWrite-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `api_key_wo_version` changed.",
+			Optional:    true,
+			WriteOnly:   true,
+			Sensitive:   true,
+		},
+		"api_key_wo_version": schema.Int64Attribute{
+			Description: "The version of `api_key_wo`. The provider sends `api_key_wo` on create, and on an update only if this number changed. To send `api_key_wo` again, for example after a rotation of the secret, change this number.",
+			Optional:    true,
+		},
+		"settings": schema.SingleNestedAttribute{
+			Description: "Settings that the API keeps if a write omits them.",
+			Optional:    true,
+			Attributes:  SettingsAttributes(),
+		},
 	}
 }
 
 // KitchenModel is the model of quality.test.v1.Kitchen.
 type KitchenModel struct {
-	Text          types.String         `tfsdk:"text"`
-	MaybeText     types.String         `tfsdk:"maybe_text"`
-	Flag          types.Bool           `tfsdk:"flag"`
-	Small         types.Int64          `tfsdk:"small"`
-	Big           types.Int64          `tfsdk:"big"`
-	SmallUnsigned types.Int64          `tfsdk:"small_unsigned"`
-	BigUnsigned   types.Int64          `tfsdk:"big_unsigned"`
-	SignedSmall   types.Int64          `tfsdk:"signed_small"`
-	Fixed         types.Int64          `tfsdk:"fixed"`
-	Ratio         types.Float64        `tfsdk:"ratio"`
-	Precise       types.Float64        `tfsdk:"precise"`
-	Blob          types.String         `tfsdk:"blob"`
-	Color         types.String         `tfsdk:"color"`
-	Colors        types.List           `tfsdk:"colors"`
-	Numbers       types.List           `tfsdk:"numbers"`
-	LabelsMap     types.Map            `tfsdk:"labels_map"`
-	PartsByName   types.Map            `tfsdk:"parts_by_name"`
-	Parts         types.List           `tfsdk:"parts"`
-	StartsAt      timetypes.RFC3339    `tfsdk:"starts_at"`
-	Timeout       timetypes.GoDuration `tfsdk:"timeout"`
-	Extra         jsontypes.Normalized `tfsdk:"extra"`
-	AnyValue      jsontypes.Normalized `tfsdk:"any_value"`
-	Times         types.List           `tfsdk:"times"`
-	Target        types.Object         `tfsdk:"target"`
-	Label         types.String         `tfsdk:"label"`
-	PatternEmpty  types.String         `tfsdk:"pattern_empty"`
-	Ignored       types.String         `tfsdk:"ignored"`
-	Left          types.String         `tfsdk:"left"`
-	Right         types.String         `tfsdk:"right"`
-	ByName        types.String         `tfsdk:"by_name"`
-	ByNumber      types.Int64          `tfsdk:"by_number"`
-	Cycle         types.Object         `tfsdk:"cycle"`
-	Commented     types.String         `tfsdk:"commented"`
+	Text            types.String         `tfsdk:"text"`
+	MaybeText       types.String         `tfsdk:"maybe_text"`
+	Flag            types.Bool           `tfsdk:"flag"`
+	Small           types.Int64          `tfsdk:"small"`
+	Big             types.Int64          `tfsdk:"big"`
+	SmallUnsigned   types.Int64          `tfsdk:"small_unsigned"`
+	BigUnsigned     types.Int64          `tfsdk:"big_unsigned"`
+	SignedSmall     types.Int64          `tfsdk:"signed_small"`
+	Fixed           types.Int64          `tfsdk:"fixed"`
+	Ratio           types.Float64        `tfsdk:"ratio"`
+	Precise         types.Float64        `tfsdk:"precise"`
+	Blob            types.String         `tfsdk:"blob"`
+	Color           types.String         `tfsdk:"color"`
+	Colors          types.List           `tfsdk:"colors"`
+	Numbers         types.List           `tfsdk:"numbers"`
+	LabelsMap       types.Map            `tfsdk:"labels_map"`
+	PartsByName     types.Map            `tfsdk:"parts_by_name"`
+	Parts           types.List           `tfsdk:"parts"`
+	StartsAt        timetypes.RFC3339    `tfsdk:"starts_at"`
+	Timeout         timetypes.GoDuration `tfsdk:"timeout"`
+	Extra           jsontypes.Normalized `tfsdk:"extra"`
+	AnyValue        jsontypes.Normalized `tfsdk:"any_value"`
+	Times           types.List           `tfsdk:"times"`
+	Target          types.Object         `tfsdk:"target"`
+	Label           types.String         `tfsdk:"label"`
+	PatternEmpty    types.String         `tfsdk:"pattern_empty"`
+	Ignored         types.String         `tfsdk:"ignored"`
+	Left            types.String         `tfsdk:"left"`
+	Right           types.String         `tfsdk:"right"`
+	ByName          types.String         `tfsdk:"by_name"`
+	ByNumber        types.Int64          `tfsdk:"by_number"`
+	Cycle           types.Object         `tfsdk:"cycle"`
+	Commented       types.String         `tfsdk:"commented"`
+	ApiKeyWo        types.String         `tfsdk:"api_key_wo"`
+	ApiKeyWoVersion types.Int64          `tfsdk:"api_key_wo_version"`
+	Settings        types.Object         `tfsdk:"settings"`
 }
 
 // AttrTypes returns the attribute types of KitchenModel.
 func (KitchenModel) AttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"text":           types.StringType,
-		"maybe_text":     types.StringType,
-		"flag":           types.BoolType,
-		"small":          types.Int64Type,
-		"big":            types.Int64Type,
-		"small_unsigned": types.Int64Type,
-		"big_unsigned":   types.Int64Type,
-		"signed_small":   types.Int64Type,
-		"fixed":          types.Int64Type,
-		"ratio":          types.Float64Type,
-		"precise":        types.Float64Type,
-		"blob":           types.StringType,
-		"color":          types.StringType,
-		"colors":         types.ListType{ElemType: types.StringType},
-		"numbers":        types.ListType{ElemType: types.Int64Type},
-		"labels_map":     types.MapType{ElemType: types.StringType},
-		"parts_by_name":  types.MapType{ElemType: types.ObjectType{AttrTypes: PartModel{}.AttrTypes()}},
-		"parts":          types.ListType{ElemType: types.ObjectType{AttrTypes: PartModel{}.AttrTypes()}},
-		"starts_at":      timetypes.RFC3339Type{},
-		"timeout":        timetypes.GoDurationType{},
-		"extra":          jsontypes.NormalizedType{},
-		"any_value":      jsontypes.NormalizedType{},
-		"times":          types.ListType{ElemType: timetypes.RFC3339Type{}},
-		"target":         types.ObjectType{AttrTypes: TargetModel{}.AttrTypes()},
-		"label":          types.StringType,
-		"pattern_empty":  types.StringType,
-		"ignored":        types.StringType,
-		"left":           types.StringType,
-		"right":          types.StringType,
-		"by_name":        types.StringType,
-		"by_number":      types.Int64Type,
-		"cycle":          types.ObjectType{AttrTypes: CycleModel{}.AttrTypes()},
-		"commented":      types.StringType,
+		"text":               types.StringType,
+		"maybe_text":         types.StringType,
+		"flag":               types.BoolType,
+		"small":              types.Int64Type,
+		"big":                types.Int64Type,
+		"small_unsigned":     types.Int64Type,
+		"big_unsigned":       types.Int64Type,
+		"signed_small":       types.Int64Type,
+		"fixed":              types.Int64Type,
+		"ratio":              types.Float64Type,
+		"precise":            types.Float64Type,
+		"blob":               types.StringType,
+		"color":              types.StringType,
+		"colors":             types.ListType{ElemType: types.StringType},
+		"numbers":            types.ListType{ElemType: types.Int64Type},
+		"labels_map":         types.MapType{ElemType: types.StringType},
+		"parts_by_name":      types.MapType{ElemType: types.ObjectType{AttrTypes: PartModel{}.AttrTypes()}},
+		"parts":              types.ListType{ElemType: types.ObjectType{AttrTypes: PartModel{}.AttrTypes()}},
+		"starts_at":          timetypes.RFC3339Type{},
+		"timeout":            timetypes.GoDurationType{},
+		"extra":              jsontypes.NormalizedType{},
+		"any_value":          jsontypes.NormalizedType{},
+		"times":              types.ListType{ElemType: timetypes.RFC3339Type{}},
+		"target":             types.ObjectType{AttrTypes: TargetModel{}.AttrTypes()},
+		"label":              types.StringType,
+		"pattern_empty":      types.StringType,
+		"ignored":            types.StringType,
+		"left":               types.StringType,
+		"right":              types.StringType,
+		"by_name":            types.StringType,
+		"by_number":          types.Int64Type,
+		"cycle":              types.ObjectType{AttrTypes: CycleModel{}.AttrTypes()},
+		"commented":          types.StringType,
+		"api_key_wo":         types.StringType,
+		"api_key_wo_version": types.Int64Type,
+		"settings":           types.ObjectType{AttrTypes: SettingsModel{}.AttrTypes()},
 	}
 }
 
@@ -910,6 +1323,14 @@ func (m KitchenModel) ToProto(ctx context.Context, p path.Path) (*testpb.Kitchen
 	if !m.Commented.IsNull() && !m.Commented.IsUnknown() {
 		msg.SetCommented(m.Commented.ValueString())
 	}
+	if !m.ApiKeyWo.IsNull() && !m.ApiKeyWo.IsUnknown() {
+		msg.SetApiKey(m.ApiKeyWo.ValueString())
+	}
+	if !m.Settings.IsNull() && !m.Settings.IsUnknown() {
+		v, d := SettingsObjectToProto(ctx, p.AtName("settings"), m.Settings)
+		diags.Append(d...)
+		msg.SetSettings(v)
+	}
 	return msg, diags
 }
 
@@ -1037,6 +1458,13 @@ func (m *KitchenModel) FromProto(ctx context.Context, msg *testpb.Kitchen) diag.
 		m.Cycle = v
 	}
 	m.Commented = types.StringValue(msg.GetCommented())
+	if !msg.HasSettings() {
+		m.Settings = types.ObjectNull(SettingsModel{}.AttrTypes())
+	} else {
+		v, d := SettingsObjectFromProto(ctx, msg.GetSettings())
+		diags.Append(d...)
+		m.Settings = v
+	}
 	return diags
 }
 

@@ -85,6 +85,12 @@ type Attr struct {
 	Replace  bool
 	// ZeroIsNull tells if a zero value on read gives null.
 	ZeroIsNull bool
+	// WriteOnly tells if the attribute is the `<field>_wo` attribute of a
+	// secret field. It has no read side.
+	WriteOnly bool
+	// VersionOf is the `<field>_wo` attribute of a `<field>_wo_version`
+	// attribute. That attribute has no proto field.
+	VersionOf *Attr
 
 	Write *Side
 	Read  *Side
@@ -134,12 +140,27 @@ type Resource struct {
 	Config  ResourceConfig
 	Root    *Object
 	Objects []*Object
+	// WriteOnly are the `<field>_wo` attributes, in the order of the schema.
+	WriteOnly []*WriteOnlyAttr
+}
+
+// WriteOnlyAttr is one secret field of a resource.
+type WriteOnlyAttr struct {
+	// Attrs are the attribute names from the top of the resource to the
+	// `<field>_wo` attribute.
+	Attrs []string
+	// Fields are the proto field names from the upsert message to the secret.
+	Fields []string
 }
 
 type builder struct {
 	msgs map[protoreflect.FullName]*protogen.Message
 
-	exclude, computed, useState, required, replace, optComp, flatten *pathSet
+	exclude, computed, useState, required, replace, optComp, flatten, writeOnly *pathSet
+	keepStored                                                                 *pathSet
+	// collDepth counts the lists and maps above the object that is built.
+	collDepth int
+	writeOnlyAttrs []*WriteOnlyAttr
 	readFrom                                                         map[string]string
 	readFromUsed                                                     map[string]bool
 	customType                                                       map[string]string
@@ -173,6 +194,8 @@ func BuildResource(msgs map[protoreflect.FullName]*protogen.Message, rc Resource
 		replace:         newPathSet("force_replace", rc.ForceReplace),
 		optComp:         newPathSet("optional_computed", rc.OptionalComputed),
 		flatten:         newPathSet("flatten", rc.Flatten),
+		writeOnly:       newPathSet("write_only", rc.WriteOnly),
+		keepStored:      newPathSet("keep_stored_below", rc.KeepStoredBelow),
 		readFrom:        rc.ReadFrom,
 		readFromUsed:    map[string]bool{},
 		customType:      rc.CustomType,
@@ -190,7 +213,11 @@ func BuildResource(msgs map[protoreflect.FullName]*protogen.Message, rc Resource
 	}
 
 	var unused []string
-	for _, s := range []*pathSet{b.exclude, b.computed, b.useState, b.required, b.replace, b.optComp, b.flatten} {
+	if err := checkWriteOnlyParents(root.Attrs, ""); err != nil {
+		return nil, fmt.Errorf("%s: %w", rc.Name, err)
+	}
+
+	for _, s := range []*pathSet{b.exclude, b.computed, b.useState, b.required, b.replace, b.optComp, b.flatten, b.writeOnly, b.keepStored} {
 		unused = append(unused, s.unused()...)
 	}
 	for p := range b.readFrom {
@@ -212,7 +239,27 @@ func BuildResource(msgs map[protoreflect.FullName]*protogen.Message, rc Resource
 		sort.Strings(unused)
 		return nil, fmt.Errorf("%s: these paths do not exist: %s", rc.Name, strings.Join(unused, ", "))
 	}
-	return &Resource{Config: rc, Root: root, Objects: b.order}, nil
+	return &Resource{Config: rc, Root: root, Objects: b.order, WriteOnly: b.writeOnlyAttrs}, nil
+}
+
+// checkWriteOnlyParents fails if a Computed attribute contains a write-only
+// attribute. The framework refuses that schema.
+func checkWriteOnlyParents(attrs []*Attr, computedParent string) error {
+	for _, a := range attrs {
+		if a.WriteOnly && computedParent != "" {
+			return fmt.Errorf("write_only: %s: the attribute %s above it is Computed", a.Path, computedParent)
+		}
+		if a.Object != nil {
+			next := computedParent
+			if next == "" && a.Computed {
+				next = a.Path
+			}
+			if err := checkWriteOnlyParents(a.Object.Attrs, next); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func join(prefix, name string) string {
@@ -261,6 +308,27 @@ func (b *builder) buildAttrs(obj *Object, prefix string) error {
 		if b.exclude.has(p) {
 			continue
 		}
+		if b.writeOnly.has(p) {
+			if b.collDepth > 0 {
+				return fmt.Errorf("write_only: %s: the field is in a list or a map", p)
+			}
+			a := add(name+"_wo", p)
+			a.GoName = f.GoName + "Wo"
+			a.Write = &Side{Field: f}
+			a.WriteOnly = true
+			v := add(name+"_wo_version", p+"_wo_version")
+			v.GoName = f.GoName + "WoVersion"
+			v.VersionOf = a
+			var attrs []string
+			if prefix != "" {
+				attrs = strings.Split(prefix, ".")
+			}
+			b.writeOnlyAttrs = append(b.writeOnlyAttrs, &WriteOnlyAttr{
+				Attrs:  append(attrs, name+"_wo"),
+				Fields: strings.Split(p, "."),
+			})
+			continue
+		}
 		a := add(name, p)
 		a.GoName = f.GoName
 		a.Write = &Side{Field: f}
@@ -272,6 +340,10 @@ func (b *builder) buildAttrs(obj *Object, prefix string) error {
 		}
 		p := join(prefix, name)
 		if b.exclude.has(p) {
+			continue
+		}
+		// The read message masks a secret. A write-only attribute has no read side.
+		if _, ok := b.writeOnly.paths[p]; ok {
 			continue
 		}
 		a, ok := byName[name]
@@ -348,6 +420,14 @@ func (b *builder) groups(obj *Object) {
 func (b *builder) finishAttr(a *Attr) error {
 	p := a.Path
 
+	if a.VersionOf != nil {
+		w := a.VersionOf
+		a.Kind, a.Optional = KindInt64, true
+		a.Desc = "The version of `" + w.Name + "`. The provider sends `" + w.Name + "` on create, and on an update only if this number changed. " +
+			"To send `" + w.Name + "` again, for example after a rotation of the secret, change this number."
+		return nil
+	}
+
 	if b.flatten.has(p) {
 		flat := false
 		for _, s := range []*Side{a.Write, a.Read} {
@@ -397,6 +477,13 @@ func (b *builder) finishAttr(a *Attr) error {
 		}
 		a.Desc = strings.TrimSpace(d)
 	}
+	if a.WriteOnly {
+		if a.Desc != "" {
+			a.Desc += "\n\n"
+		}
+		a.Desc += "Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. " +
+			"The provider sends it on create, and on an update only if `" + a.Name + "_version` changed."
+	}
 
 	computed := b.computed.has(p)
 	useState := b.useState.has(p)
@@ -414,17 +501,26 @@ func (b *builder) finishAttr(a *Attr) error {
 		return fmt.Errorf("%s: set only one of computed, required and optional_computed", p)
 	}
 
+	keep := b.keepStoredAt(p)
 	switch {
+	case a.WriteOnly:
+		if computed || optComp {
+			return fmt.Errorf("write_only: %s: a write-only attribute cannot be computed", p)
+		}
+		a.Required = required || protoschema.Required(a.Write.Field.Desc)
+		a.Optional = !a.Required
+	case optComp:
+		a.Optional, a.Computed, a.UseState = true, true, true
 	case computed || a.Write == nil:
-		if required || optComp {
+		if required {
 			return fmt.Errorf("%s: the field is not in the upsert message, so it can only be computed", p)
 		}
 		a.Computed = true
 		a.UseState = useState
-	case optComp:
-		a.Optional, a.Computed, a.UseState = true, true, true
 	case required || protoschema.Required(a.Write.Field.Desc):
 		a.Required = true
+	case keep && b.collDepth == 0 && !inOneof(a.Write.Field):
+		a.Optional, a.Computed, a.UseState = true, true, true
 	default:
 		a.Optional = true
 		if !a.Write.Value().Desc.HasPresence() && !inMessageOneof(a.Write.Field) {
@@ -450,6 +546,27 @@ func (b *builder) finishAttr(a *Attr) error {
 	return nil
 }
 
+// keepStoredAt tells if a keep_stored_below path is above p.
+func (b *builder) keepStoredAt(p string) bool {
+	found := false
+	for q := range b.keepStored.paths {
+		if strings.HasPrefix(p, q+".") {
+			b.keepStored.has(q)
+			found = true
+		}
+	}
+	return found
+}
+
+// inOneof tells if the field is in a proto oneof or in a message-level oneof
+// rule.
+func inOneof(f *protogen.Field) bool {
+	if f.Oneof != nil && !f.Oneof.Desc.IsSynthetic() {
+		return true
+	}
+	return inMessageOneof(f)
+}
+
 func inMessageOneof(f *protogen.Field) bool {
 	for _, mo := range protoschema.MessageOneofs(f.Parent.Desc) {
 		for _, fd := range mo.Fields {
@@ -473,6 +590,9 @@ func flattenable(f *protogen.Field) bool {
 
 func typeSig(kind Kind, coll Collection, elem *protogen.Field, obj *Object) string {
 	s := fmt.Sprintf("kind%d", kind)
+	if elem == nil {
+		return s
+	}
 	switch kind {
 	case KindEnum:
 		s = string(elem.Enum.Desc.FullName())
@@ -503,6 +623,11 @@ func (b *builder) typeOf(f *protogen.Field, p string) (Kind, Collection, *protog
 		elem = f.Message.Fields[1]
 	case f.Desc.IsList():
 		coll = CollList
+	}
+
+	if coll != CollNone {
+		b.collDepth++
+		defer func() { b.collDepth-- }()
 	}
 
 	var kind Kind
@@ -595,8 +720,8 @@ func (b *builder) buildObject(m *protogen.Message, p string) (*Object, error) {
 func objectSig(o *Object) string {
 	var sb strings.Builder
 	for _, a := range o.Attrs {
-		fmt.Fprintf(&sb, "%s:%s:%v%v%v%v%v%v%v;", a.Name, typeSig(a.Kind, a.Coll, a.Elem, a.Object),
-			a.Required, a.Optional, a.Computed, a.Default, a.UseState, a.Replace, a.ZeroIsNull)
+		fmt.Fprintf(&sb, "%s:%s:%v%v%v%v%v%v%v%v;", a.Name, typeSig(a.Kind, a.Coll, a.Elem, a.Object),
+			a.Required, a.Optional, a.Computed, a.Default, a.UseState, a.Replace, a.ZeroIsNull, a.WriteOnly)
 		if a.Read != nil {
 			fmt.Fprintf(&sb, "r=%s;", a.Read.Field.Desc.Name())
 		}

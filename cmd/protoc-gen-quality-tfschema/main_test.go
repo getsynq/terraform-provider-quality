@@ -165,6 +165,34 @@ func TestErrors(t *testing.T) {
 			wantErr: "description: parent_id: the text is empty",
 		},
 		{
+			name: "write-only field in a list",
+			edit: func(s string) string {
+				return strings.Replace(s, "    write_only:\n", "    write_only:\n      - kitchen.parts.name\n", 1)
+			},
+			wantErr: "write_only: kitchen.parts.name: the field is in a list or a map",
+		},
+		{
+			name: "write-only field under a computed object",
+			edit: func(s string) string {
+				return strings.Replace(s, "    computed:\n", "    computed:\n      - kitchen.settings\n", 1)
+			},
+			wantErr: "write_only: kitchen.settings.password: the attribute kitchen.settings above it is Computed",
+		},
+		{
+			name: "computed write-only field",
+			edit: func(s string) string {
+				return strings.Replace(s, "    computed:\n", "    computed:\n      - kitchen.api_key\n", 1)
+			},
+			wantErr: "write_only: kitchen.api_key: a write-only attribute cannot be computed",
+		},
+		{
+			name: "keep_stored_below of a path that does not exist",
+			edit: func(s string) string {
+				return strings.Replace(s, "      - kitchen.settings\n    write_only", "      - kitchen.nothing\n    write_only", 1)
+			},
+			wantErr: "these paths do not exist: keep_stored_below: kitchen.nothing",
+		},
+		{
 			name:    "unknown key",
 			edit:    func(s string) string { return s + "    unknown_key: []\n" },
 			wantErr: "field unknown_key not found",

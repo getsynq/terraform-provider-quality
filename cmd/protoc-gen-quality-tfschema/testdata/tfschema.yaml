@@ -21,6 +21,12 @@ resources:
       - parent_id
     optional_computed:
       - kitchen.label
+    keep_stored_below:
+      - kitchen.settings
+    write_only:
+      - kitchen.api_key
+      - kitchen.settings.password
+      - kitchen.settings.certificate.private_key
     flatten:
       - tags
     read_from:

@@ -4,11 +4,13 @@ package goldentest
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -179,5 +181,65 @@ func TestRoot(t *testing.T) {
 	}.Build()
 	if !proto.Equal(want, got) {
 		t.Errorf("upsert:\nwant %v\ngot  %v", want, got)
+	}
+}
+
+// TestWriteOnlyRead checks that a read does not put a masked secret into an
+// attribute: each `<field>_wo` and `<field>_wo_version` reads as null.
+func TestWriteOnlyRead(t *testing.T) {
+	ctx := context.Background()
+	msg := fullKitchen()
+	msg.SetApiKey("")
+	msg.SetSettings(testpb.Settings_builder{Host: proto.String("h"), Password: proto.String("")}.Build())
+	var m widget.KitchenModel
+	if diags := m.FromProto(ctx, msg); diags.HasError() {
+		t.Fatalf("%v", diags)
+	}
+	if !m.ApiKeyWo.IsNull() || !m.ApiKeyWoVersion.IsNull() {
+		t.Errorf("api_key_wo = %v, api_key_wo_version = %v, want null", m.ApiKeyWo, m.ApiKeyWoVersion)
+	}
+	var s widget.SettingsModel
+	if diags := m.Settings.As(ctx, &s, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("%v", diags)
+	}
+	if !s.PasswordWo.IsNull() || !s.PasswordWoVersion.IsNull() {
+		t.Errorf("password_wo = %v, password_wo_version = %v, want null", s.PasswordWo, s.PasswordWoVersion)
+	}
+	if s.Host.ValueString() != "h" {
+		t.Errorf("host = %v, want h", s.Host)
+	}
+}
+
+// TestWriteOnlyWrite checks that a set `<field>_wo` goes to its field, and
+// that WriteOnly() names each secret field of the upsert message.
+func TestWriteOnlyWrite(t *testing.T) {
+	ctx := context.Background()
+	m := widget.SettingsModel{
+		Host:              types.StringValue("h"),
+		Names:             types.ListNull(types.StringType),
+		Main:              types.ObjectNull(widget.ServerModel{}.AttrTypes()),
+		Extra:             types.ListNull(types.ObjectType{AttrTypes: widget.PartModel{}.AttrTypes()}),
+		PasswordWo:        types.StringValue("secret"),
+		PasswordWoVersion: types.Int64Value(1),
+		Certificate:       types.ObjectNull(widget.CertificateModel{}.AttrTypes()),
+	}
+	got, diags := m.ToProto(ctx, path.Root("kitchen").AtName("settings"))
+	if diags.HasError() {
+		t.Fatalf("%v", diags)
+	}
+	if want := (testpb.Settings_builder{Host: proto.String("h"), Password: proto.String("secret")}.Build()); !proto.Equal(want, got) {
+		t.Errorf("settings:\nwant %v\ngot  %v", want, got)
+	}
+
+	req := &testpb.WidgetRequest{}
+	for i, w := range widget.WriteOnly() {
+		if err := w.SetString(req, fmt.Sprintf("s%d", i)); err != nil {
+			t.Fatalf("%s: %v", w.Value, err)
+		}
+	}
+	k := req.GetKitchen()
+	// The certificate arm replaces the password arm of the same oneof.
+	if k.GetApiKey() != "s0" || k.GetSettings().GetCertificate().GetPrivateKey() != "s2" {
+		t.Errorf("request = %v, want api_key s0 and certificate.private_key s2", req)
 	}
 }

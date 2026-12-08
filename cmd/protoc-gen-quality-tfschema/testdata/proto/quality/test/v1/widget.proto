@@ -119,6 +119,39 @@ message Kitchen {
   // - another item
   //   that continues
   string commented = 34;
+  // An API key. Write-only, masked on reads.
+  optional string api_key = 35;
+  // Settings that the API keeps if a write omits them.
+  Settings settings = 36;
+}
+
+message Settings {
+  // A host.
+  optional string host = 1;
+  repeated string names = 2;
+  // The main server.
+  Server main = 3;
+  repeated Part extra = 4;
+  // How to sign in.
+  oneof auth {
+    // A password. Write-only, masked on reads.
+    string password = 5;
+    // A certificate.
+    Certificate certificate = 6;
+  }
+}
+
+message Server {
+  // Name of the server.
+  string name = 1;
+  repeated string notes = 2;
+}
+
+message Certificate {
+  // The public part.
+  optional string public_pem = 1;
+  // The private key. Write-only, masked on reads.
+  optional string private_key = 2;
 }
 
 enum Color {

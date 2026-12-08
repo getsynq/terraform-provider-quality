@@ -43,7 +43,20 @@ type ResourceConfig struct {
 	ForceReplace []string `yaml:"force_replace"`
 	// OptionalComputed lists the fields that a person can change in the app.
 	// If the configuration does not set one, the plan keeps the stored value.
+	// A field that only the read message has can be in this list: the
+	// generated ToProto does not set it, so the resource writes it.
 	OptionalComputed []string `yaml:"optional_computed"`
+	// KeepStoredBelow lists the objects whose API keeps a stored field that a
+	// write omits. Each attribute below the path that the configuration can
+	// set is then Optional and Computed, and keeps its value from the state in
+	// a plan. These attributes are not changed: an attribute in a oneof, a
+	// write-only attribute, and an attribute in an element of a list or a map.
+	KeepStoredBelow []string `yaml:"keep_stored_below"`
+	// WriteOnly lists the secret fields. Each field becomes a write-only,
+	// sensitive attribute `<field>_wo` and a number `<field>_wo_version`. The
+	// state keeps neither the secret nor a hash of it. A path must not go
+	// through a list or a map, and no object above it can be Computed.
+	WriteOnly []string `yaml:"write_only"`
 	// Flatten lists the fields whose message has one field with the same name.
 	// The attribute then has the type of that one field.
 	Flatten []string `yaml:"flatten"`
