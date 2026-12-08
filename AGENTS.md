@@ -71,6 +71,7 @@ One word has one meaning in this repository.
 | schema error | A configuration that does not match the shape. OpenTofu shows it before any API call. |
 | generator | `cmd/protoc-gen-quality-tfschema`. |
 | config namespace | The `config_namespace` field of an object. It tells which tool owns the object. |
+| scope | A permission of an API client, for example `SCOPE_OWNERS_EDIT`. An `_EDIT` scope includes its `_READ` scope, so a scope list names only the `_EDIT` scope of a resource that writes. |
 | asset | A table, a model, a dashboard and so on. The API calls it an entity. It names an asset with an opaque entity id. A user gets the entity id from `quality_entity` and never constructs it. |
 
 Write "OpenTofu". Add "Terraform" only where the two differ. Write "validation" only for a check of

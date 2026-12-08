@@ -17,9 +17,9 @@ The provider uses the client credentials of a Coalesce Quality API client.
 1. In the Coalesce Quality app, create an API client. The
    [API documentation](https://docs.synq.io/api-reference/getting-started) tells how.
 2. Give the client the scopes of the resources and data sources that you use. The section "Scopes" of
-   the provider page lists them. For this guide, give these scopes: `SCOPE_OWNERS_READ`,
-   `SCOPE_OWNERS_EDIT`, `SCOPE_OWNERSHIP_READ`, `SCOPE_OWNERSHIP_EDIT`, `SCOPE_ENTITY_READ` and
-   `SCOPE_USER_READ`.
+   the provider page lists them. For this guide, give these scopes: `SCOPE_OWNERS_EDIT`,
+   `SCOPE_OWNERSHIP_EDIT`, `SCOPE_ENTITY_READ` and `SCOPE_USER_READ`. An `_EDIT` scope includes its
+   `_READ` scope.
 3. Copy the client ID and the client secret.
 
 ## Set the credentials
