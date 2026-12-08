@@ -206,6 +206,17 @@ The steps:
 - One resource for each pair of domain and user. Check that the read can find one pair without a full list.
 - The API has no read of one pair. Each read sends `ListDomainMembers` for the domain and scans the full list. If a large domain makes plans slow, read with `ListUserDomains`, or keep the list of each domain for one plan.
 
+### WP12 Asset selection: todo
+
+The design is in the spec, § Asset selection. It waits for review.
+
+1. `quality_entity`: add `resolver_ql` and the outputs `name`, `type`, `connection_id`.
+2. `quality_entities`: `sql_fqns` in one call, outputs `ids` (a set) and `resolver_ql`. Start from the branch `wip-quality-entities`, and remove its `search` mode.
+3. `quality_folder`: by `full_name` (`Browse` one level at a time) or by `folder_of` (`GetFolderOf`). Outputs `id`, `full_name`, `type`, `resolver_ql`.
+4. `quality_connection`: by `title` (`ListIntegrations`). Outputs `id`, `platform`, `resolver_ql`.
+5. The plan warning for a `resolver_ql` that matches nothing: `ResolveQuery` with a page size of 1.
+6. Replace each `in_folder("...")` in the examples and docs. ResolverQL refuses a bare string in `in_folder`.
+
 ## Decisions
 
 These decisions change or add to the design spec.
