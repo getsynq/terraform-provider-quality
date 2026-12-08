@@ -11,7 +11,7 @@ Read `PLAN.md` before you start a task. It holds the work packages, their order 
 - Write "Coalesce Quality" for the product. Never write the old product name in code, comments, docs,
   examples, test names, commit messages or PR text. These identifiers stay as they are, because the code
   cannot rename them: the `getsynq` GitHub organization and Go module paths, the `synq.*` proto packages,
-  the `synq.io` API hosts and enum values such as `SOURCE_SYNQ`. Do not mention the legacy `SYNQ_*`
+  the `synq.io` API hosts, enum values such as `SOURCE_SYNQ`, and binary names such as `synqcli`. Do not mention the legacy `SYNQ_*`
   environment variables in docs.
 - Never write a customer name, a workspace identifier or a customer's data. Use generic examples
   (`analytics`, `finance`, `alice@example.com`).
