@@ -164,6 +164,9 @@ The CRUD, import and plan code of the two resources, with the tests of `AGENTS.m
 - Send the stored value of each ownership `alert` field that the configuration does not set.
 - The refusal for an owner needs A1. The refusal for an ownership needs A3: until then, the ownership resource reads its owner and refuses if the owner has another namespace.
 - Examples in `examples/resources/quality_owner/` and `examples/resources/quality_ownership/`, with an import example.
+- Todo: an import of an ownership reads `owner_config_namespace` of the read. Until then the
+  import gives a null `config_namespace`, and `TestAccOwnership` fails at its import step. The field is not
+  in the pinned SDK until the public protos are published again.
 
 ### WP5 Data sources `quality_user` and `quality_entity`: done
 
@@ -178,6 +181,8 @@ The CI, acceptance and release workflows, Dependabot, README, CONTRIBUTING and S
 - Create the environment `acceptance` with the secrets `QUALITY_CLIENT_ID` and `QUALITY_CLIENT_SECRET`, and the vars `QUALITY_REGION` or `QUALITY_API_ENDPOINT`, `QUALITY_TEST_USER_EMAIL`, `QUALITY_TEST_SQL_FQN`, `QUALITY_TEST_DOMAIN_ID`, `QUALITY_TEST_FOLDER_FULL_NAME` and `QUALITY_TEST_CONNECTION_TITLE`.
 - Turn on private vulnerability reporting.
 - Wait until the server change of A1 and A3 runs in every region.
+- To run the acceptance tests against a local API server, set `QUALITY_API_ENDPOINT=127.0.0.1:<public port>` and the
+  credentials of an API client of that server. A test that needs assets skips.
 
 The steps:
 
@@ -192,7 +197,11 @@ The steps:
 - The query parts of the definition compare as a list in any order, each in its canonical form. The pinned parts compare as a set of entity ids. Part ids are not compared.
 - If the configuration changes the order of its own parts, the plan shows one update.
 
-### WP8 `quality_domain`: blocked (A4)
+### WP8 `quality_domain`: blocked (the publish of the public protos)
+
+A4 is merged on the server. The public protos with its fields are not published yet. A
+local API server on 2026-12-08 showed the rules of `config_namespace`, `expected_config_namespace` and
+`validate_only` on `Upsert` as the spec gives them.
 
 ### WP9 `quality_alert`: blocked (A5)
 

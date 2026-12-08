@@ -42,10 +42,13 @@ const (
 	dpID   = "2d8b5e30-4f6c-4e7d-a091-bc2d3e4f5061"
 )
 
+// ownerBlock is an owner with a contact. The server refuses an ownership with
+// an alert if its owner has no contact.
 func ownerBlock(title string) string {
 	return fmt.Sprintf(`
 resource "quality_owner" "test" {
-  title = %q
+  title    = %q
+  contacts = [{ slack = { channel = "#tf-acc" } }]
 }
 `, title)
 }

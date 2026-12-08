@@ -18,7 +18,6 @@ import (
 // connection, as a test against a local API does. The call must carry the
 // token.
 func TestInsecureTokenSourceSendsToken(t *testing.T) {
-	t.Skip("reproducer: the call has no token, fixed in the next commit")
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

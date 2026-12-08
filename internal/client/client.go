@@ -127,7 +127,16 @@ func isLocal(host string) bool {
 }
 
 // insecureTokenSource sends the token over a plain connection. Only a local
-// endpoint uses it, for tests against a local server.
+// endpoint uses it, for tests against a local server. grpcoauth.TokenSource
+// cannot do this: its GetRequestMetadata refuses a connection with no TLS.
 type insecureTokenSource struct{ grpcoauth.TokenSource }
+
+func (ts insecureTokenSource) GetRequestMetadata(context.Context, ...string) (map[string]string, error) {
+	token, err := ts.Token()
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{"authorization": token.Type() + " " + token.AccessToken}, nil
+}
 
 func (insecureTokenSource) RequireTransportSecurity() bool { return false }
