@@ -70,7 +70,7 @@ func Schema() schema.Schema {
 				Attributes:  IncidentLifecycleAlertAttributes(),
 			},
 			"config_namespace": schema.StringAttribute{
-				Description: "Namespace of the configuration-as-code config this alert was deployed from, unset otherwise. Immutable after creation; an empty string is the config of a deploy that declares no namespace. To move an alert to another config, delete it and recreate it under the same `fqn`. The monitor, SQL test and deployment rule APIs call the same value `config_id`; alerts name it a namespace because an alert is itself an alert configuration, so a `config_id` would read as the alert's own id.",
+				Description: "The config namespace of the tool that manages this alert. A write with a namespace adopts an alert with no namespace. An empty string is a configuration-as-code deploy that declares no namespace.",
 				Computed:    true,
 			},
 			"is_disabled": schema.BoolAttribute{

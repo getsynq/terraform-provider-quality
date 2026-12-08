@@ -232,6 +232,9 @@ resources:
     upsert: synq.alerts.services.v2.UpsertRequest
     read: synq.alerts.v2.Alert
     exclude:
+      - expected_config_namespace
+      - config_origin
+      - validate_only
       - created_at
       # A config namespace sent with an ownership_id is refused, and the
       # provider sends a config namespace on every write. The `alert` of a
@@ -268,6 +271,11 @@ resources:
       - issue_lifecycle.trigger.resolver_ql
       - schema_change.trigger.resolver_ql
     description:
+      # The proto comment names request fields that the provider sets itself.
+      config_namespace: >-
+        The config namespace of the tool that manages this alert. A write with a namespace adopts
+        an alert with no namespace. An empty string is a configuration-as-code deploy that declares
+        no namespace.
       id: The `fqn` of the alert. The API makes the UUID of an alert, so the provider uses the `fqn` as the id.
       issue_lifecycle.owner.owner_path: >-
         The owner of this alert: the `entity_id` of the `quality_owner`, in the form `owner-<uuid>`.

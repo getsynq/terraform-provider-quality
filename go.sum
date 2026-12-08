@@ -8,10 +8,10 @@ buf.build/gen/go/bufbuild/registry/connectrpc/go/v2 v2.0.1-20261015154428-c661e2
 buf.build/gen/go/bufbuild/registry/connectrpc/go/v2 v2.0.1-20261015154428-c661e2f1fba9.1/go.mod h1:pVB3IEfwKJXmCm52sj5ssEM6UQ9dOGKA6locMEkWNOk=
 buf.build/gen/go/bufbuild/registry/protocolbuffers/go v1.36.12-20261015154428-c661e2f1fba9.2 h1:NsoxKZ9Vr9+f/Fw0DVj95nG5EYUeMd1s6Fy1j3UUCa0=
 buf.build/gen/go/bufbuild/registry/protocolbuffers/go v1.36.12-20261015154428-c661e2f1fba9.2/go.mod h1:v7IaNcBKy5G3G8gpG2m92P0R3HK2qtMGclWzf+1Aut4=
-buf.build/gen/go/getsynq/api/grpc/go v1.6.2-20261208191212-3fdda646aab3.1 h1:YhUehw/36QRFo1TNLxZYGrEZBBU7LsQHjJTHz1/ttKM=
-buf.build/gen/go/getsynq/api/grpc/go v1.6.2-20261208191212-3fdda646aab3.1/go.mod h1:SlL9fYGl5kt8x3bgGP6zJ7jDJBLX4xP03R3zOSgH8aQ=
-buf.build/gen/go/getsynq/api/protocolbuffers/go v1.36.12-20261208191212-3fdda646aab3.2 h1:FQsyTQ0KMHZFkoIcX1X0gh/q1XkKkBtCj8b/34u9ce8=
-buf.build/gen/go/getsynq/api/protocolbuffers/go v1.36.12-20261208191212-3fdda646aab3.2/go.mod h1:Oe7WFt9HlHgUiT5nNLKLcf0kiiJSOyXMCAiQzds2e88=
+buf.build/gen/go/getsynq/api/grpc/go v1.6.2-20261208221102-6ac4baac1532.1 h1:pQm0MaK54G75s/kHlI8n+X0qre0N5sFC5i/hwO15JW4=
+buf.build/gen/go/getsynq/api/grpc/go v1.6.2-20261208221102-6ac4baac1532.1/go.mod h1:cETaaU/daV9jRiyadGDagjz36Tcx4ekfkeas5Fe5hZk=
+buf.build/gen/go/getsynq/api/protocolbuffers/go v1.36.12-20261208221102-6ac4baac1532.2 h1:fFEwXIKwTqR9by5HOFqQcYVHpam0Jynp/t/2DC5Ftc8=
+buf.build/gen/go/getsynq/api/protocolbuffers/go v1.36.12-20261208221102-6ac4baac1532.2/go.mod h1:Oe7WFt9HlHgUiT5nNLKLcf0kiiJSOyXMCAiQzds2e88=
 buf.build/gen/go/pluginrpc/pluginrpc/protocolbuffers/go v1.36.12-20241007202033-cf42259fcbfc.2 h1:9xw8g8Q6zHLC7CO/jtpl2UK0kQticxIG+mI6N86f2/M=
 buf.build/gen/go/pluginrpc/pluginrpc/protocolbuffers/go v1.36.12-20241007202033-cf42259fcbfc.2/go.mod h1:+0bw+k8FY5MU3tojFh33HeA5xMfGWjAUQpr+maW5Z3o=
 buf.build/go/app v0.3.0 h1:XGdGg3iI/465w+PPipShXqGwuT43/Omk+5EtHYYly9Q=

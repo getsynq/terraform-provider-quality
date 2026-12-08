@@ -6,8 +6,8 @@ toolchain go1.27.4
 
 require (
 	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20260825204119-511051f7f437.2
-	buf.build/gen/go/getsynq/api/grpc/go v1.6.2-20261208191212-3fdda646aab3.1
-	buf.build/gen/go/getsynq/api/protocolbuffers/go v1.36.12-20261208191212-3fdda646aab3.2
+	buf.build/gen/go/getsynq/api/grpc/go v1.6.2-20261208221102-6ac4baac1532.1
+	buf.build/gen/go/getsynq/api/protocolbuffers/go v1.36.12-20261208221102-6ac4baac1532.2
 	github.com/getsynq/quality-oauth-go v0.1.2
 	github.com/google/uuid v1.6.0
 	github.com/hashicorp/terraform-plugin-docs v0.25.0
