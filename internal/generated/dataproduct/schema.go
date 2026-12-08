@@ -240,7 +240,7 @@ func DataproductQueryObjectFromProto(ctx context.Context, msg *dataproductsv2.Da
 func DataproductDefinitionPartAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"entity_id": schema.StringAttribute{
-			Description: "Pin a single asset by its opaque entity id (as returned by resolve / listing APIs). Never constructed by hand.\n\nSet exactly one of `entity_id`, `query`.",
+			Description: "The opaque entity id of one asset. Get it from the `id` of the `quality_entity` data source. Do not construct or change an entity id.\n\nSet exactly one of `entity_id`, `query`.",
 			Optional:    true,
 			Validators:  []validator.String{stringvalidator.ExactlyOneOf(path.MatchRelative().AtParent().AtName("query"))},
 		},

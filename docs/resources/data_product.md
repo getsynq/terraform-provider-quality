@@ -19,13 +19,9 @@ The provider compares the `definition` by its content. The order of the parts ha
 ## Example Usage
 
 ```terraform
+# The entity id of a pinned table comes from a lookup.
 data "quality_entity" "orders" {
-  snowflake_table = {
-    account  = "acme"
-    database = "analytics"
-    schema   = "finance"
-    table    = "orders"
-  }
+  sql_fqn = "analytics.finance.orders"
 }
 
 # A data product with the assets in the folder "finance" and one pinned table.
@@ -96,7 +92,7 @@ Optional:
 
 Optional:
 
-- `entity_id` (String) Pin a single asset by its opaque entity id (as returned by resolve / listing APIs). Never constructed by hand.
+- `entity_id` (String) The opaque entity id of one asset. Get it from the `id` of the `quality_entity` data source. Do not construct or change an entity id.
 
 Set exactly one of `entity_id`, `query`.
 - `query` (Attributes) Select assets by a query.

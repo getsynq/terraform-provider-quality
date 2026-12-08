@@ -151,6 +151,20 @@ func TestErrors(t *testing.T) {
 			wantErr: "these paths do not exist: custom_type: nothing",
 		},
 		{
+			name: "description of a path that does not exist",
+			edit: func(s string) string {
+				return strings.Replace(s, "      parent_id: ", "      nothing: ", 1)
+			},
+			wantErr: "these paths do not exist: description: nothing",
+		},
+		{
+			name: "empty description",
+			edit: func(s string) string {
+				return strings.Replace(s, "      parent_id: The id of the parent widget. Get it from the `id` of another widget.", "      parent_id: \"\"", 1)
+			},
+			wantErr: "description: parent_id: the text is empty",
+		},
+		{
 			name:    "unknown key",
 			edit:    func(s string) string { return s + "    unknown_key: []\n" },
 			wantErr: "field unknown_key not found",

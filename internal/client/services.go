@@ -5,6 +5,7 @@ import (
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/dataproducts/v2/dataproductsv2grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/domains/members/v1/membersv1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/domains/v2/domainsv2grpc"
+	"buf.build/gen/go/getsynq/api/grpc/go/synq/entities/coordinates/v1/coordinatesv1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/entities/resolve/v1/resolvev1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/owners/v1/ownersv1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/queries/v1/queriesv1grpc"
@@ -52,4 +53,9 @@ func (c *Client) Resolve() resolvev1grpc.IdentifierResolveServiceClient {
 // Queries returns the client of synq.queries.v1.QueriesService.
 func (c *Client) Queries() queriesv1grpc.QueriesServiceClient {
 	return queriesv1grpc.NewQueriesServiceClient(c.Conn)
+}
+
+// Coordinates returns the client of synq.entities.coordinates.v1.DatabaseCoordinatesService.
+func (c *Client) Coordinates() coordinatesv1grpc.DatabaseCoordinatesServiceClient {
+	return coordinatesv1grpc.NewDatabaseCoordinatesServiceClient(c.Conn)
 }

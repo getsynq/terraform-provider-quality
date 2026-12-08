@@ -39,11 +39,21 @@ resource "quality_ownership" "finance_marts" {
   }
 }
 
-# All assets of a data product belong to the owner.
+# All assets of a data product belong to the owner. Set the id of the
+# quality_data_product.
+resource "quality_data_product" "finance" {
+  title = "Finance reporting"
+  definition = {
+    parts = [
+      { query = { resolver_ql = "in_folder(\"finance\")" } },
+    ]
+  }
+}
+
 resource "quality_ownership" "finance_product" {
   owner_id = quality_owner.finance.id
   selection = {
-    dataproduct_id = "2d8b5e30-4f6c-4e7d-a091-bc2d3e4f5061"
+    dataproduct_id = quality_data_product.finance.id
   }
 }
 ```
@@ -53,7 +63,7 @@ resource "quality_ownership" "finance_product" {
 
 ### Required
 
-- `owner_id` (String) Id of the Owner this ownership belongs to (the owner's `id`, a UUID).
+- `owner_id` (String) The `id` of the `quality_owner` that this ownership belongs to.
 - `selection` (Attributes) Which assets this ownership covers. (see [below for nested schema](#nestedatt--selection))
 
 ### Optional
@@ -77,7 +87,7 @@ The provider always writes `opentofu`. After the import of an object with no con
 
 Optional:
 
-- `dataproduct_id` (String) All assets belonging to a single data product, referenced by its opaque id (the `id` of a `synq.dataproducts.v2.Dataproduct`, as returned by `synq.dataproducts.v2.DataproductsService`). Accepts either the bare UUID or the `entity_id` form (`dataproduct-<uuid>`) — the prefix is stripped server-side, so a product's `entity_id` from lineage can be assigned directly. The data product must exist in the workspace at write time.
+- `dataproduct_id` (String) All assets of one data product. Set the `id` of the `quality_data_product`. The data product must exist when the provider writes the ownership.
 
 Set exactly one of `query`, `dataproduct_id`.
 - `query` (Attributes) Assets matched by a query. Covers both a custom "asset group" and the "all assets" case (a match-all query). Unlike a data product definition (which must be a leaf), an ownership query MAY reference data products and domains — routing alerts for everything in a data product/domain is a first-class use.

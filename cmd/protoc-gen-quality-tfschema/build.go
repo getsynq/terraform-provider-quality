@@ -144,6 +144,8 @@ type builder struct {
 	readFromUsed                                                     map[string]bool
 	customType                                                       map[string]string
 	customTypeUsed                                                   map[string]bool
+	description                                                      map[string]string
+	descriptionUsed                                                  map[string]bool
 
 	objects map[protoreflect.FullName]*Object
 	paths   map[protoreflect.FullName]string
@@ -163,21 +165,23 @@ func BuildResource(msgs map[protoreflect.FullName]*protogen.Message, rc Resource
 		return nil, fmt.Errorf("%s: read message %s does not exist", rc.Name, rc.Read)
 	}
 	b := &builder{
-		msgs:           msgs,
-		exclude:        newPathSet("exclude", rc.Exclude),
-		computed:       newPathSet("computed", rc.Computed),
-		useState:       newPathSet("use_state_for_unknown", rc.UseStateForUnknown),
-		required:       newPathSet("required", rc.Required),
-		replace:        newPathSet("force_replace", rc.ForceReplace),
-		optComp:        newPathSet("optional_computed", rc.OptionalComputed),
-		flatten:        newPathSet("flatten", rc.Flatten),
-		readFrom:       rc.ReadFrom,
-		readFromUsed:   map[string]bool{},
-		customType:     rc.CustomType,
-		customTypeUsed: map[string]bool{},
-		objects:        map[protoreflect.FullName]*Object{},
-		paths:          map[protoreflect.FullName]string{},
-		names:          map[string]protoreflect.FullName{},
+		msgs:            msgs,
+		exclude:         newPathSet("exclude", rc.Exclude),
+		computed:        newPathSet("computed", rc.Computed),
+		useState:        newPathSet("use_state_for_unknown", rc.UseStateForUnknown),
+		required:        newPathSet("required", rc.Required),
+		replace:         newPathSet("force_replace", rc.ForceReplace),
+		optComp:         newPathSet("optional_computed", rc.OptionalComputed),
+		flatten:         newPathSet("flatten", rc.Flatten),
+		readFrom:        rc.ReadFrom,
+		readFromUsed:    map[string]bool{},
+		customType:      rc.CustomType,
+		customTypeUsed:  map[string]bool{},
+		description:     rc.Description,
+		descriptionUsed: map[string]bool{},
+		objects:         map[protoreflect.FullName]*Object{},
+		paths:           map[protoreflect.FullName]string{},
+		names:           map[string]protoreflect.FullName{},
 	}
 	root := &Object{Write: write, Read: read, Desc: protoschema.Comment(string(read.Comments.Leading), string(read.Comments.Trailing))}
 	b.stack = []protoreflect.FullName{write.Desc.FullName(), read.Desc.FullName()}
@@ -197,6 +201,11 @@ func BuildResource(msgs map[protoreflect.FullName]*protogen.Message, rc Resource
 	for p := range b.customType {
 		if !b.customTypeUsed[p] {
 			unused = append(unused, "custom_type: "+p)
+		}
+	}
+	for p := range b.description {
+		if !b.descriptionUsed[p] {
+			unused = append(unused, "description: "+p)
 		}
 	}
 	if len(unused) > 0 {
@@ -380,6 +389,13 @@ func (b *builder) finishAttr(a *Attr) error {
 	}
 	if a.Desc == "" && a.Object != nil {
 		a.Desc = a.Object.Desc
+	}
+	if d, ok := b.description[p]; ok {
+		b.descriptionUsed[p] = true
+		if strings.TrimSpace(d) == "" {
+			return fmt.Errorf("description: %s: the text is empty", p)
+		}
+		a.Desc = strings.TrimSpace(d)
 	}
 
 	computed := b.computed.has(p)

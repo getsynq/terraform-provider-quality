@@ -27,3 +27,5 @@ resources:
       query: rendered_query
     custom_type:
       query: resolverql
+    description:
+      parent_id: The id of the parent widget. Get it from the `id` of another widget.

@@ -21,10 +21,20 @@ resource "quality_ownership" "finance_marts" {
   }
 }
 
-# All assets of a data product belong to the owner.
+# All assets of a data product belong to the owner. Set the id of the
+# quality_data_product.
+resource "quality_data_product" "finance" {
+  title = "Finance reporting"
+  definition = {
+    parts = [
+      { query = { resolver_ql = "in_folder(\"finance\")" } },
+    ]
+  }
+}
+
 resource "quality_ownership" "finance_product" {
   owner_id = quality_owner.finance.id
   selection = {
-    dataproduct_id = "2d8b5e30-4f6c-4e7d-a091-bc2d3e4f5061"
+    dataproduct_id = quality_data_product.finance.id
   }
 }
