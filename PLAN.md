@@ -62,9 +62,10 @@ The attribute nesting follows the proto messages (`OwnershipSelection.query`). `
 | `quality_alert` | resource | `synq.alerts.services.v2.AlertsService`: `Upsert`, `BatchGet`, `Delete` | 0.3 |
 | `quality_user` | resource | `synq.users.v1.UsersService`: `BatchSetUserRoles`, `GetByEmail`, `RemoveUserRole` | 0.3 |
 | `quality_domain_member` | resource | `synq.domains.members.v1.DomainMembersService`: `AddDomainMembers`, `ListDomainMembers`, `RemoveDomainMembers` | 0.3 |
+| `quality_integration` | resource | `synq.integrations.v1.IntegrationsService`: `CreateIntegration`, `GetIntegration`, `UpdateIntegration`, `DeleteIntegration`, `EnableIntegration`, `DisableIntegration` | 0.4 |
 
 Not in these releases: monitors, SQL tests and deployment rules (`synqcli` manages them), certification,
-saved views, context entries, integrations (they hold warehouse secrets, which would go into the state).
+saved views and context entries.
 
 ## API prerequisites
 
@@ -226,6 +227,18 @@ The design is in the spec, § Asset selection. The acceptance tests of the new d
 6. Replace each `in_folder("...")` in the examples and docs. ResolverQL refuses a bare string in `in_folder`.
 7. The guide `templates/guides/asset-selection.md.tmpl` and its examples in `examples/guides/asset-selection/` use the attributes of steps 1 to 5. Nothing checks these examples against the schema yet. When the data sources exist, run `tofu validate` on them and fix the guide.
 
+### WP13 `quality_integration`: todo
+
+The design is in the spec, § Integrations.
+
+1. Generator: a `write_only` list in `tfschema.yaml`. Each listed field becomes `<field>_wo` (write-only, sensitive) and `<field>_wo_version` (a number). Golden tests.
+2. `tfschema.yaml`: the resource from `IntegrationConfig`, one nested attribute for each `config` arm, the secret fields of each `*Conf` in `write_only`, the `IntegrationOutputs` arms as computed attributes.
+3. The resource: create sends every set secret. An update sends a secret only if its version changed, and sends the full `config`. A change of the `config` arm forces a replace. `disabled` calls `EnableIntegration` or `DisableIntegration`. Each update and delete sends the `etag`.
+4. On a transport error of `CreateIntegration`, list the integrations, look for the title, and fail with the id to import. Do not retry the create.
+5. Fake API: the integration RPCs, secrets masked on reads.
+6. Tests per AGENTS.md § Code rules. Also: a secret is never in the plan or state, a version change sends the secret, an unchanged version omits it. An acceptance test with a test integration that has no real warehouse, if the API allows it.
+7. A guide: a Snowflake key pair and a BigQuery service account, wired to the warehouse provider in one apply.
+
 ## Decisions
 
 These decisions change or add to the design spec.
@@ -284,6 +297,8 @@ These decisions change or add to the design spec.
 | The `definition` and the `priority` of a data product are Optional and Computed. | If the configuration does not set them, the provider keeps the stored value. The API has no value that clears `priority`. |
 | If the configuration does not set the `description` or the `folder` of a data product, the provider sends `""`. | The API keeps an omitted field, and the result after apply would not match the plan. |
 | A delete of a data product is a soft delete, with no `purge`. | The app can restore it. |
+| Integrations are in scope from release 0.4, with write-only secrets. | The API masks secrets on reads and keeps an omitted secret, so the state holds no secret. Customers rotate warehouse keys in OpenTofu. |
+| The secret fields come from a `write_only` list in `tfschema.yaml`, not from the proto comments. | A comment is not a stable signal. |
 | The fake API refuses a write with no `config_namespace` to an object that has one. | The public API sets the via `api`, so the server gives it the full write rules. |
 | A delete of an object with a `source` other than `SOURCE_SYNQ` is allowed. | The `source` check protects imports and updates only. |
 | Each lookup data source gives `resolver_ql`. A user selects assets with that text and never writes an opaque id. | The provider never builds or parses an id. The text is the only part that the provider writes, in the canonical form of the server. |
