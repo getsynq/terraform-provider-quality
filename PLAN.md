@@ -177,6 +177,7 @@ The steps:
 2. Release workflow on a `v*` tag: GoReleaser, signed `SHA256SUMS`. The GPG key and its fingerprint are repository secrets.
 3. Publish to the OpenTofu registry and the Terraform registry as `getsynq/quality`.
 4. README with install, authentication, the scopes of each resource, and the link to the API client docs.
+5. Registry guides in `templates/guides/`, with their HCL in `examples/guides/`: getting started, importing, working with other tools, asset selection, upgrading. Done.
 
 ### WP7 `quality_data_product`: done
 
@@ -216,6 +217,7 @@ The design is in the spec, § Asset selection. It waits for review.
 4. `quality_connection`: by `title` (`ListIntegrations`). Outputs `id`, `platform`, `resolver_ql`.
 5. The plan warning for a `resolver_ql` that matches nothing: `ResolveQuery` with a page size of 1.
 6. Replace each `in_folder("...")` in the examples and docs. ResolverQL refuses a bare string in `in_folder`.
+7. The guide `templates/guides/asset-selection.md.tmpl` and its examples in `examples/guides/asset-selection/` use the attributes of steps 1 to 5. Nothing checks these examples against the schema yet. When the data sources exist, run `tofu validate` on them and fix the guide.
 
 ## Decisions
 
