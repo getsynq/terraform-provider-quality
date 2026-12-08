@@ -74,7 +74,7 @@ The provider needs these API changes. The work packages name the change that blo
 | A4 | `config_namespace`, `expected_config_namespace` and `validate_only` on domains | WP8 | internal issue |
 | A5 | Alert adoption of an alert with no namespace, `expected_config_namespace`, `validate_only` | WP9 | internal issue |
 
-A1 and A2 are merged on the server. What the provider must know from it:
+A1, A2 and A3 are merged on the server. Release 0.1 still waits until that change runs in every region. What the provider must know from it:
 
 - A public API client gets the full write rules, so the provider sends `config_namespace = "opentofu"` on every write, also on a delete.
 - `DeleteOwner`, the data product `Delete`, `SetDefinition`, `UpsertDefinitionPart` and `RemoveDefinitionPart` also take `config_namespace`.
