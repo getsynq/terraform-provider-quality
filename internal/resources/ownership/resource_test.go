@@ -142,8 +142,8 @@ func TestOwnershipCRUD(t *testing.T) {
 			putOwner(fake, ownerB, common.Namespace)
 			fake.PutDataproduct(&dataproductsv2.Dataproduct{Id: dpID, Title: "Finance"})
 			const (
-				typed     = `in_folder( 'finance' )`
-				canonical = `in_folder("finance", "marts")`
+				typed     = `in_folder( static_paths("folder-finance"),  deep=true )`
+				canonical = `in_folder(static_paths("folder-marts"), deep=true)`
 			)
 			var id, etag string
 			resource.UnitTest(t, resource.TestCase{
@@ -257,7 +257,7 @@ func TestOwnershipCRUD(t *testing.T) {
 func TestOwnershipKeepsAlertOfTheApp(t *testing.T) {
 	fake, c := fakeapi.Start(t)
 	putOwner(fake, ownerA, common.Namespace)
-	const rql = `in_folder("finance")`
+	const rql = `in_folder(static_paths("folder-finance"), deep=true)`
 	var id string
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: qacctest.Factories(c),
@@ -316,7 +316,7 @@ func TestOwnershipImportAdopts(t *testing.T) {
 			fake.SetLegacy(legacy)
 			putOwner(fake, ownerA, "")
 			const id = "3e9c6f41-5a7d-4f8e-b1a2-cd3e4f506172"
-			const rql = `in_folder("finance")`
+			const rql = `in_folder(static_paths("folder-finance"), deep=true)`
 			fake.PutOwnership(&ownersv1.Ownership{
 				Id:      id,
 				OwnerId: ownerA,
@@ -369,7 +369,7 @@ func TestOwnershipRefusesOtherNamespace(t *testing.T) {
 	putOwner(fake, ownerA, "synqcli")
 	putOwner(fake, ownerB, common.Namespace)
 	const foreign = "4fad7052-6b8e-4091-c2b3-de4f50617283"
-	const rql = `in_folder("finance")`
+	const rql = `in_folder(static_paths("folder-finance"), deep=true)`
 	fake.PutOwnership(&ownersv1.Ownership{
 		Id:      foreign,
 		OwnerId: ownerA,
@@ -391,7 +391,7 @@ func TestOwnershipRefusesOtherNamespace(t *testing.T) {
 			{Config: queryConfig(fmt.Sprintf("%q", ownerB), rql, "")},
 			{
 				PreConfig:   func() { putOwner(fake, ownerB, "synqcli") },
-				Config:      queryConfig(fmt.Sprintf("%q", ownerB), `in_folder("other")`, ""),
+				Config:      queryConfig(fmt.Sprintf("%q", ownerB), `in_folder(static_paths("folder-other"), deep=true)`, ""),
 				ExpectError: regexp.MustCompile(`Cannot update the ownership: another tool manages its owner`),
 			},
 			{
@@ -430,7 +430,7 @@ func TestOwnershipPlanCheck(t *testing.T) {
 					`(?s)refused the value of this attribute:\s+unknown\s+function\s+in_fold.*INVALID_ARGUMENT.*selection.query.resolver_ql`),
 			},
 			{
-				Config: queryConfig(fmt.Sprintf("%q", ownerA), `in_folder("finance")`, ""),
+				Config: queryConfig(fmt.Sprintf("%q", ownerA), `in_folder(static_paths("folder-finance"), deep=true)`, ""),
 			},
 		},
 	})
@@ -448,7 +448,7 @@ func TestOwnershipPlanCheckSkips(t *testing.T) {
 	ownership.SetValidateOnly(t, true)
 	putOwner(fake, ownerA, "")
 	putOwner(fake, ownerB, common.Namespace)
-	const rql = `in_folder("finance")`
+	const rql = `in_folder(static_paths("folder-finance"), deep=true)`
 	// Each plan check refers to an owner or a data product that the server
 	// would refuse, or that the same plan creates or adopts.
 	configs := []string{
@@ -473,12 +473,12 @@ func TestOwnershipAborted(t *testing.T) {
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: qacctest.Factories(c),
 		Steps: []resource.TestStep{
-			{Config: queryConfig(fmt.Sprintf("%q", ownerA), `in_folder("finance")`, "")},
+			{Config: queryConfig(fmt.Sprintf("%q", ownerA), `in_folder(static_paths("folder-finance"), deep=true)`, "")},
 			{
 				PreConfig: func() {
 					fake.FailNext(upsertRPC, status.Error(codes.Aborted, "conflict: the object changed"))
 				},
-				Config:      queryConfig(fmt.Sprintf("%q", ownerA), `in_folder("other")`, ""),
+				Config:      queryConfig(fmt.Sprintf("%q", ownerA), `in_folder(static_paths("folder-other"), deep=true)`, ""),
 				ExpectError: regexp.MustCompile(`(?s)ABORTED.*-refresh-only`),
 			},
 		},
@@ -491,7 +491,7 @@ func TestOwnershipAborted(t *testing.T) {
 func TestOwnershipGone(t *testing.T) {
 	fake, c := fakeapi.Start(t)
 	putOwner(fake, ownerA, common.Namespace)
-	cfg := queryConfig(fmt.Sprintf("%q", ownerA), `in_folder("finance")`, "")
+	cfg := queryConfig(fmt.Sprintf("%q", ownerA), `in_folder(static_paths("folder-finance"), deep=true)`, "")
 	deleteAll := func() {
 		for _, r := range writes(fake) {
 			_, _ = c.Owners().DeleteOwnership(context.Background(), &ownersv1.DeleteOwnershipRequest{
@@ -527,7 +527,7 @@ func TestOwnershipGone(t *testing.T) {
 func TestAccOwnership(t *testing.T) {
 	qacctest.PreCheckAcc(t, "QUALITY_CLIENT_ID", "QUALITY_CLIENT_SECRET")
 	name := "tf-acc-" + acctest.RandString(10)
-	cfg := ownerBlock(name) + queryConfig("quality_owner.test.id", `in_folder( 'tf-acc' )`,
+	cfg := ownerBlock(name) + queryConfig("quality_owner.test.id", `with_type(  "table"  )`,
 		`alert = { severities = ["SEVERITY_ERROR"] }`)
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: qacctest.AccFactories(),
@@ -565,7 +565,7 @@ func TestAccOwnership(t *testing.T) {
 			},
 			{
 				// An unknown owner_id. PLAN.md open question: which code?
-				Config:      queryConfig(`"6b1c9274-8d0a-42b3-e4d5-f06172839405"`, `in_folder("tf-acc")`, ""),
+				Config:      queryConfig(`"6b1c9274-8d0a-42b3-e4d5-f06172839405"`, `with_type("table")`, ""),
 				ExpectError: regexp.MustCompile(`Cannot create the ownership`),
 			},
 		},

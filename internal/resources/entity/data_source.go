@@ -1,10 +1,12 @@
-// Package entity holds the quality_entity data source.
+// Package entity holds the data sources that find assets and folders:
+// quality_entity, quality_entities and quality_folder.
 package entity
 
 import (
 	"context"
 	"fmt"
 
+	entitiesv1 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/entities/v1"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -13,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/getsynq/terraform-provider-quality/internal/client"
+	"github.com/getsynq/terraform-provider-quality/internal/resources/common"
 )
 
 var (
@@ -47,11 +50,17 @@ func (d *dataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp 
 		Description: "The opaque entity ids of all the assets in the identity group of the asset, the asset included. " +
 			"For example, a dbt model and its table are in one identity group.",
 	}
+	for name, a := range outputAttributes() {
+		attrs[name] = a
+	}
 	resp.Schema = schema.Schema{
 		Description: "Resolves the coordinates of an asset to its opaque entity id. " +
 			"An asset is a table, a dbt model, a dashboard and so on. " +
 			"Set exactly one identifier: `sql_fqn` or one of the identifier attributes. " +
-			"If the asset does not exist, the read fails.",
+			"If the asset does not exist, the read fails.\n\n" +
+			"To select the asset in a `quality_ownership` or a `quality_data_product`, use `resolver_ql`. " +
+			"Select a single asset only if no folder or connection selects the same assets: " +
+			"see `quality_folder` and `quality_connection`.",
 		Attributes: attrs,
 	}
 }
@@ -124,7 +133,45 @@ func (d *dataSource) Read(ctx context.Context, req datasource.ReadRequest, resp 
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	det, diags := readDetails(ctx, d.client, sel, res[0])
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.State.Raw = req.Config.Raw.Copy()
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), types.StringValue(res[0].entityID))...)
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("identity_entity_ids"), identities)...)
+	for name, v := range map[string]attr.Value{
+		"id":                  types.StringValue(res[0].entityID),
+		"identity_entity_ids": identities,
+		"name":                det.name,
+		"type":                det.typ,
+		"resolver_ql":         types.StringValue(common.StaticPathsQL([]string{res[0].entityID})),
+	} {
+		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(name), v)...)
+	}
+	// connection_id is also an input of the SQL name lookup. If the
+	// configuration sets it, it stays as it is.
+	if values[connectionIDAttr].IsNull() {
+		resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root(connectionIDAttr), det.connectionID)...)
+	}
+}
+
+// outputAttributes returns the computed attributes of quality_entity that
+// describe the asset.
+func outputAttributes() map[string]schema.Attribute {
+	return map[string]schema.Attribute{
+		"name": schema.StringAttribute{
+			Computed:    true,
+			Description: "The name of the asset, as the app shows it.",
+		},
+		"type": schema.StringAttribute{
+			Computed: true,
+			Description: "The type of the asset, for example `ENTITY_TYPE_SNOWFLAKE_TABLE`.\n\nKnown values: " +
+				knownValues(entitiesv1.EntityType(0).Descriptor()) + ".",
+		},
+		"resolver_ql": schema.StringAttribute{
+			Computed: true,
+			Description: "A ResolverQL text that selects the asset. Give it to the `resolver_ql` " +
+				"of a `quality_ownership` or of a data product part.",
+		},
+	}
 }

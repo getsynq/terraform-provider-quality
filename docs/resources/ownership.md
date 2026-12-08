@@ -23,14 +23,19 @@ resource "quality_owner" "finance" {
   ]
 }
 
-# The assets in the folder "finance" belong to the owner. An alert of the
-# severity error or fatal on these assets goes to the contacts of the owner.
+# The folder of the schema FINANCE, as the catalog shows it.
+data "quality_folder" "finance" {
+  full_name = ["snowflake-prod", "ANALYTICS", "FINANCE"]
+}
+
+# The assets in the schema belong to the owner. An alert of the severity
+# error or fatal on these assets goes to the contacts of the owner.
 resource "quality_ownership" "finance_marts" {
   owner_id = quality_owner.finance.id
   selection = {
     query = {
       name        = "Finance marts"
-      resolver_ql = "in_folder(\"finance\")"
+      resolver_ql = data.quality_folder.finance.resolver_ql
     }
   }
   alert = {
@@ -45,7 +50,7 @@ resource "quality_data_product" "finance" {
   title = "Finance reporting"
   definition = {
     parts = [
-      { query = { resolver_ql = "in_folder(\"finance\")" } },
+      { query = { resolver_ql = data.quality_folder.finance.resolver_ql } },
     ]
   }
 }

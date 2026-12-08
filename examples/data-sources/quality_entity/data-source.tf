@@ -39,3 +39,22 @@ resource "quality_data_product" "finance" {
     ]
   }
 }
+
+# The asset belongs to an owner. Prefer a folder if a folder holds the same
+# assets: see quality_folder.
+resource "quality_owner" "orders" {
+  title = "Orders"
+  contacts = [
+    { slack = { channel = "#orders-data" } },
+  ]
+}
+
+resource "quality_ownership" "orders" {
+  owner_id = quality_owner.orders.id
+  selection = {
+    query = {
+      name        = "Orders table"
+      resolver_ql = data.quality_entity.orders.resolver_ql
+    }
+  }
+}
