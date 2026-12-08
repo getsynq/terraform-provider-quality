@@ -107,12 +107,12 @@ user to upgrade the provider. Do not catch `UNIMPLEMENTED` in a resource.
 
 - Every write of an object with a config namespace sends `opentofu`.
 - If a stored object has another config namespace, the provider refuses to import, update or delete it. The error names the namespace.
-- If a stored object has no config namespace, an import adopts it. The next apply stores `opentofu`.
+- If a stored object has no config namespace, an import adopts it. Each resource has a computed `config_namespace` attribute with the plan value `opentofu`, so the plan after the import shows that update. The import itself writes nothing.
 - If a stored object has a `source` other than `SOURCE_SYNQ`, the provider refuses to import or update it.
 
 ### Plans must converge
 
-After an import or an apply, the next plan must show no change. If it shows one, the read and the write
+After an import or an apply, the next plan must show no change, except the adoption of `config_namespace` after an import. If it shows one, the read and the write
 of an attribute disagree. That is a bug in the provider. Each resource has a test for it.
 
 - A `resolver_ql` attribute has semantic equality: it compares the two texts after `TranslateResolverQl`.
