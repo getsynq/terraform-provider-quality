@@ -13,6 +13,7 @@ import (
 
 	"github.com/getsynq/terraform-provider-quality/internal/client"
 	"github.com/getsynq/terraform-provider-quality/internal/resources/common"
+	"github.com/getsynq/terraform-provider-quality/internal/resources/domainmember"
 	"github.com/getsynq/terraform-provider-quality/internal/resources/entity"
 	"github.com/getsynq/terraform-provider-quality/internal/resources/user"
 )
@@ -125,6 +126,7 @@ func setData(resp *provider.ConfigureResponse, c *client.Client) {
 
 func (p *qualityProvider) Resources(context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
+		domainmember.NewResource,
 		user.NewResource,
 	}
 }
