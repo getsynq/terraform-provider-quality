@@ -181,11 +181,17 @@ func (u *usersSrv) RemoveUserRole(_ context.Context, req *usersv1.RemoveUserRole
 	defer s.mu.Unlock()
 	m := s.member(req.Identity)
 	if m == nil {
-		return nil, status.Errorf(codes.NotFound, "identity: %q names no member", req.Identity)
+		// As the real server: a user who is not a member is no error, and the
+		// response has no user.
+		return &usersv1.RemoveUserRoleResponse{}, nil
 	}
 	if i := slices.Index(m.Roles, req.Role); i >= 0 {
 		m.Roles = slices.Delete(m.Roles, i, i+1)
 		m.Etag = s.nextEtag()
+	}
+	if len(m.Roles) == 0 {
+		// The last role removed the user from the workspace.
+		return &usersv1.RemoveUserRoleResponse{}, nil
 	}
 	return &usersv1.RemoveUserRoleResponse{User: clone(m)}, nil
 }
