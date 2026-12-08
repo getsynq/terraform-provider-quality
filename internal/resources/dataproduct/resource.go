@@ -222,6 +222,40 @@ func SameDefinition(ctx context.Context, a, b types.Object) (bool, diag.Diagnost
 	return true, diags
 }
 
+// selections returns the known resolver_ql of each query part of the
+// definition of m.
+func selections(ctx context.Context, m gen.Model) []common.Selection {
+	if m.Definition.IsNull() || m.Definition.IsUnknown() {
+		return nil
+	}
+	var def gen.DataproductDefinitionModel
+	if diags := m.Definition.As(ctx, &def, basetypes.ObjectAsOptions{}); diags.HasError() || def.Parts.IsNull() || def.Parts.IsUnknown() {
+		return nil
+	}
+	var parts []gen.DataproductDefinitionPartModel
+	if diags := def.Parts.ElementsAs(ctx, &parts, false); diags.HasError() {
+		return nil
+	}
+	var out []common.Selection
+	for i, p := range parts {
+		if p.Query.IsNull() || p.Query.IsUnknown() {
+			continue
+		}
+		var q gen.DataproductQueryModel
+		if diags := p.Query.As(ctx, &q, basetypes.ObjectAsOptions{}); diags.HasError() {
+			continue
+		}
+		if q.ResolverQl.IsNull() || q.ResolverQl.IsUnknown() {
+			continue
+		}
+		out = append(out, common.Selection{
+			Path: path.Root("definition").AtName("parts").AtListIndex(i).AtName("query").AtName("resolver_ql"),
+			Text: q.ResolverQl.ValueString(),
+		})
+	}
+	return out
+}
+
 func guard(op common.Operation, d *dataproductsv2.Dataproduct) diag.Diagnostics {
 	return common.CheckOwnership(op, kind, d.GetId(), d.GetConfigNamespace(), d.GetSource().String())
 }
@@ -258,6 +292,7 @@ func (r *dataproductResource) ModifyPlan(ctx context.Context, req resource.Modif
 	if creating {
 		action = "create the data product"
 	}
+	resp.Diagnostics.Append(common.WarnEmptySelections(ctx, r.client, selections(ctx, plan))...)
 	// Upsert carries the definition, so the check covers all attributes.
 	resp.Diagnostics.Append(common.CheckPlan(ctx, common.PlanCheck{
 		RPC:               dataproductsv2grpc.DataproductsService_Upsert_FullMethodName,
