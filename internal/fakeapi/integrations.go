@@ -38,8 +38,9 @@ var secretFields = map[protoreflect.Name]bool{
 	"access_token":           true,
 }
 
-// FakePublicKey is the public key of a key pair that the fake generates.
-const FakePublicKey = "-----BEGIN PUBLIC KEY-----\nfake\n-----END PUBLIC KEY-----\n"
+// FakePublicKey is the public key of a key pair that the fake generates. Like
+// the server, it is base64 with no PEM header and footer.
+const FakePublicKey = "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAfake"
 
 // FakeServiceAccountEmail is the service account of a BigQuery integration.
 const FakeServiceAccountEmail = "workspace@quality-fake.iam.gserviceaccount.com"

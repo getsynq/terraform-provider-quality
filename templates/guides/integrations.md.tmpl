@@ -44,7 +44,7 @@ a value, change it in the app.
 
 If `key_pair` is set with no keys, Coalesce Quality makes the key pair and keeps the private key. The
 public key is in `config.snowflake.key_pair.public_key`. Give it to the Snowflake user that Coalesce
-Quality signs in as. The Snowflake user takes the key without the PEM header and footer.
+Quality signs in as. The key is base64 with no PEM header and footer, as Snowflake takes it.
 
 {{ tffile "examples/guides/integrations/snowflake.tf" }}
 

@@ -538,8 +538,8 @@ resource "terraform_data" "user" {
 	}
 	hasKey := resource.ComposeAggregateTestCheckFunc(
 		resource.TestCheckResourceAttrWith(addr, "outputs.snowflake.public_key", func(v string) error {
-			if !strings.Contains(v, "BEGIN PUBLIC KEY") {
-				return fmt.Errorf("outputs.snowflake.public_key is not a public key: %q", v)
+			if v == "" {
+				return fmt.Errorf("outputs.snowflake.public_key is empty")
 			}
 			return nil
 		}),
@@ -655,7 +655,6 @@ func TestIntegrationNewKeyPair(t *testing.T) {
 // key pair. The response of DisableIntegration has no outputs, so the state
 // must keep the outputs of the create.
 func TestIntegrationOutputsDisabled(t *testing.T) {
-	t.Skip("reproducer: the state loses the outputs, fixed in the next commit")
 	_, c := fakeapi.Start(t)
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: qacctest.Factories(c),

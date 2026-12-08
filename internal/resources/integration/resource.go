@@ -264,6 +264,16 @@ func setState(ctx context.Context, state *tfsdk.State, m gen.Model, in *integrat
 	return diags
 }
 
+// withOutputs returns updated with the outputs of written, if updated has none.
+// Only the response of a write has the outputs. The response of
+// EnableIntegration and DisableIntegration does not.
+func withOutputs(updated, written *integrationsv1.Integration) *integrationsv1.Integration {
+	if updated != nil && !hasOutputs(updated) && hasOutputs(written) {
+		updated.SetOutputs(written.GetOutputs())
+	}
+	return updated
+}
+
 func hasOutputs(in *integrationsv1.Integration) bool {
 	m := in.GetOutputs().ProtoReflect()
 	return m.IsValid() && m.WhichOneof(m.Descriptor().Oneofs().ByName("outputs")) != nil
@@ -349,7 +359,7 @@ func (r *integrationResource) Create(ctx context.Context, req resource.CreateReq
 			resp.Diagnostics.Append(common.Diagnose("change disabled of the integration", err, nil)...)
 			return
 		}
-		in = updated
+		in = withOutputs(updated, in)
 	}
 	resp.Diagnostics.Append(setState(ctx, &resp.State, plan, in, req.Plan, nil)...)
 }
@@ -390,7 +400,7 @@ func (r *integrationResource) Update(ctx context.Context, req resource.UpdateReq
 			resp.Diagnostics.Append(common.Diagnose("change disabled of the integration", err, nil)...)
 			return
 		}
-		in = updated
+		in = withOutputs(updated, in)
 	}
 	resp.Diagnostics.Append(setState(ctx, &resp.State, plan, in, req.Plan, req.State)...)
 }

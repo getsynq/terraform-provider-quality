@@ -21,12 +21,9 @@ resource "quality_integration" "snowflake" {
   }
 }
 
-# The Snowflake user takes the public key without the PEM header and footer.
+# The public key is base64 with no PEM header and footer, as Snowflake takes it.
 resource "snowflake_service_user" "quality" {
-  name         = local.quality_user
-  default_role = "COALESCE_QUALITY_ROLE"
-  rsa_public_key = replace(replace(replace(local.public_key,
-    "-----BEGIN PUBLIC KEY-----", ""),
-    "-----END PUBLIC KEY-----", ""),
-  "\n", "")
+  name           = local.quality_user
+  default_role   = "COALESCE_QUALITY_ROLE"
+  rsa_public_key = local.public_key
 }

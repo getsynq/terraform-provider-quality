@@ -229,8 +229,8 @@ The design is in the spec, § Asset selection. The acceptance tests of the new d
 
 ### WP13 `quality_integration`: done
 
-The design is in the spec, § Integrations. The acceptance test `TestAccIntegration` has not run against a
-real workspace yet. Its API client needs `SCOPE_INTEGRATION_EDIT`.
+The design is in the spec, § Integrations. `TestAccIntegration` and `TestAccIntegrationSnowflakeKeyPair`
+passed against a test workspace on 2026-12-08. Their API client needs `SCOPE_INTEGRATION_EDIT`.
 
 1. Generator: a `write_only` list in `tfschema.yaml`. Each listed field becomes `<field>_wo` (write-only, sensitive) and `<field>_wo_version` (a number). Golden tests.
 2. `tfschema.yaml`: the resource from `IntegrationConfig`, one nested attribute for each `config` arm, the secret fields of each `*Conf` in `write_only`, the `IntegrationOutputs` arms as computed attributes.
