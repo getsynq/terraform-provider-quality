@@ -50,10 +50,14 @@ func (r *resolveSrv) BatchResolveIdentifiers(_ context.Context, req *resolvev1.B
 				path = "fake:" + hex.EncodeToString(sum[:6])
 			}
 		}
+		// The fake uses the path as the opaque entity id. The real
+		// server sets entity_id on every identifier that it returns.
+		out := clone(id)
+		out.EntityId = path
 		res := &resolvev1.ResolvedIdentifier{
-			Id:                clone(id),
+			Id:                out,
 			SynqPath:          path,
-			Identities:        []*entitiesv1.Identifier{clone(id)},
+			Identities:        []*entitiesv1.Identifier{clone(out)},
 			IdentitySynqPaths: []string{path},
 		}
 		if req.CheckExistence {
