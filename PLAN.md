@@ -178,9 +178,10 @@ The steps:
 3. Publish to the OpenTofu registry and the Terraform registry as `getsynq/quality`.
 4. README with install, authentication, the scopes of each resource, and the link to the API client docs.
 
-### WP7 `quality_data_product`: blocked (A1)
+### WP7 `quality_data_product`: done
 
-- Compare the query parts of the definition as one canonical text, and the pinned parts as a set of entity ids. Do not compare part ids.
+- The query parts of the definition compare as a list in any order, each in its canonical form. The pinned parts compare as a set of entity ids. Part ids are not compared.
+- If the configuration changes the order of its own parts, the plan shows one update.
 
 ### WP8 `quality_domain`: blocked (A4)
 
@@ -251,6 +252,11 @@ These decisions change or add to the design spec.
 | `tfschema.yaml` has `custom_type`. `selection.query.resolver_ql` uses the `resolverql` type. | Its semantic equality compares the rendered texts. |
 | CI runs the unit tests with OpenTofu and with Terraform. The acceptance tests run with OpenTofu only, every day. | The unit tests check both binaries. One binary is enough for the real API. |
 | Dependabot does not update `buf.build/gen/go/getsynq/api/*`. | The pin changes together with `buf.gen.yaml`. |
+| A data product writes its `definition` with `Upsert`. It does not call `SetDefinition` or the part RPCs. | `Upsert` carries the definition, so the plan check covers it too. |
+| `definition.parts.id` is excluded. | The server makes a new part id on each write. |
+| The `definition` and the `priority` of a data product are Optional and Computed. | If the configuration does not set them, the provider keeps the stored value. The API has no value that clears `priority`. |
+| If the configuration does not set the `description` or the `folder` of a data product, the provider sends `""`. | The API keeps an omitted field, and the result after apply would not match the plan. |
+| A delete of a data product is a soft delete, with no `purge`. | The app can restore it. |
 | The fake API refuses a write with no `config_namespace` to an object that has one. | The public API sets the via `api`, so the server gives it the full write rules. |
 | A delete of an object with a `source` other than `SOURCE_SYNQ` is allowed. | The `source` check protects imports and updates only. |
 
