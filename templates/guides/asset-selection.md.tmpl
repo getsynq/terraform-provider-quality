@@ -62,8 +62,8 @@ The examples use this owner:
 
 `full_name` is the list of the folder names from the top, as the catalog of the app shows them. For a
 warehouse, this is the connection, the database and the schema. `folder_of` finds the folder of a table
-that you know by its SQL name. `level` tells which folder above the table: for example `schema` or
-`database`.
+that you know by its SQL name. `up` tells which folder above the table: `1` is the folder of the table, for example the schema,
+`2` is the folder above it, for example the database.
 
 {{ tffile "examples/guides/asset-selection/folder.tf" }}
 
@@ -130,7 +130,7 @@ A selection that matches no assets is valid. The API accepts it. If the `resolve
 or a data product matches no assets, the plan shows a warning. Usually a folder name or a title in the
 configuration is wrong.
 
-To get a warning in each plan if a lookup finds fewer assets than you expect, add a `check` block:
+To get a warning in each plan if a lookup finds another folder than you expect, add a `check` block:
 
 {{ tffile "examples/guides/asset-selection/check.tf" }}
 

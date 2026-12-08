@@ -48,6 +48,8 @@ jobs:
           echo "TF_ACC_TERRAFORM_PATH=$(command -v "$bin")" >> "$GITHUB_ENV"
           "$bin" version
       - run: make build vet test
+      - name: Validate the examples
+        run: TF_CLI="$TF_ACC_TERRAFORM_PATH" ./scripts/validate-examples.sh
 
   generate:
     runs-on: ubuntu-latest

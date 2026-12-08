@@ -30,6 +30,7 @@ make test       # unit tests, with the in-process fake API
 make vet
 make generate   # regenerates the schemas from the pinned protos, then the docs
 make docs       # tfplugindocs only
+make validate-examples  # tofu validate on each directory under examples/
 make testacc    # acceptance tests against a real workspace, needs TF_ACC=1 and credentials
 ```
 

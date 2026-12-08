@@ -1,4 +1,4 @@
-.PHONY: build test testacc vet generate docs fmt
+.PHONY: build test testacc vet generate docs fmt validate-examples
 
 build:
 	go build ./...
@@ -26,3 +26,7 @@ docs:
 fmt:
 	gofmt -w .
 	terraform fmt -recursive ./examples/ || tofu fmt -recursive ./examples/
+
+# Runs tofu validate (or terraform validate) on each example, with a local build.
+validate-examples:
+	./scripts/validate-examples.sh

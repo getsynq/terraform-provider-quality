@@ -70,8 +70,8 @@ resource "quality_owner" "data_platform" {
 
 `full_name` is the list of the folder names from the top, as the catalog of the app shows them. For a
 warehouse, this is the connection, the database and the schema. `folder_of` finds the folder of a table
-that you know by its SQL name. `level` tells which folder above the table: for example `schema` or
-`database`.
+that you know by its SQL name. `up` tells which folder above the table: `1` is the folder of the table, for example the schema,
+`2` is the folder above it, for example the database.
 
 ```terraform
 # A schema by its folder names: the connection, the database and the schema,
@@ -96,7 +96,7 @@ resource "quality_ownership" "finance_schema" {
 data "quality_folder" "marketing" {
   folder_of = {
     sql_fqn = "analytics.marketing.campaigns"
-    level   = "schema"
+    up      = 1 # the schema of the table; 2 is the database
   }
   deep = true
 }
@@ -377,14 +377,15 @@ A selection that matches no assets is valid. The API accepts it. If the `resolve
 or a data product matches no assets, the plan shows a warning. Usually a folder name or a title in the
 configuration is wrong.
 
-To get a warning in each plan if a lookup finds fewer assets than you expect, add a `check` block:
+To get a warning in each plan if a lookup finds another folder than you expect, add a `check` block:
 
 ```terraform
-# Warn in the plan if a name in the list has no asset.
-check "finance_tables_exist" {
+# Warn in the plan if the table moved to another schema, so that the folder
+# that folder_of finds is not the one that you expect.
+check "marketing_schema_is_expected" {
   assert {
-    condition     = length(data.quality_entities.finance.ids) == length(local.finance_tables)
-    error_message = "Some names in local.finance_tables have no asset in Coalesce Quality."
+    condition     = element(data.quality_folder.marketing.full_name, length(data.quality_folder.marketing.full_name) - 1) == "MARKETING"
+    error_message = "The folder of analytics.marketing.campaigns is not the MARKETING schema."
   }
 }
 ```

@@ -20,7 +20,7 @@ resource "quality_ownership" "finance_schema" {
 data "quality_folder" "marketing" {
   folder_of = {
     sql_fqn = "analytics.marketing.campaigns"
-    level   = "schema"
+    up      = 1 # the schema of the table; 2 is the database
   }
   deep = true
 }
