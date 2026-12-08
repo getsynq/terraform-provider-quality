@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/getsynq/terraform-provider-quality/internal/client"
+	"github.com/getsynq/terraform-provider-quality/internal/resources/alert"
 	"github.com/getsynq/terraform-provider-quality/internal/resources/common"
 	"github.com/getsynq/terraform-provider-quality/internal/resources/connection"
 	"github.com/getsynq/terraform-provider-quality/internal/resources/dataproduct"
@@ -132,6 +133,7 @@ func setData(resp *provider.ConfigureResponse, c *client.Client) {
 
 func (p *qualityProvider) Resources(context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
+		alert.NewResource,
 		dataproduct.NewResource,
 		domain.NewResource,
 		domainmember.NewResource,

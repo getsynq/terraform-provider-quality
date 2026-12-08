@@ -2,10 +2,12 @@ package fakeapi
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/alerts/services/v2/servicesv2grpc"
 	servicesv2 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/alerts/services/v2"
+	templatesv2 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/alerts/templates/v2"
 	alertsv2 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/alerts/v2"
 	"github.com/google/uuid"
 	"google.golang.org/grpc/codes"
@@ -14,10 +16,10 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-// The alert RPCs of the pinned SDK have the namespace rule of the current
-// server: the config_namespace of a write must equal the stored value, and
-// an unset value differs from "". There is no expected_config_namespace and no
-// validate_only yet (API prerequisite A5).
+// The namespace rule of an alert upsert: a write with a namespace adopts an
+// alert with no namespace. If the alert has a namespace, the write must send
+// the same value, and an unset value differs from "". The pinned SDK has no
+// expected_config_namespace and no validate_only yet (API prerequisite A5).
 
 type alertsSrv struct {
 	servicesv2grpc.UnimplementedAlertsServiceServer
@@ -66,6 +68,27 @@ func setAlertKind(a *alertsv2.Alert, req *servicesv2.UpsertRequest) string {
 	return ""
 }
 
+// renderTrigger sets the rendered_resolver_ql of the trigger to the canonical
+// form of its resolver_ql. As on the server, resolver_ql stays as sent.
+func renderTrigger(kind string, a *alertsv2.Alert) error {
+	var t *alertsv2.Trigger
+	switch {
+	case a.HasIssueLifecycle():
+		t = a.GetIssueLifecycle().GetTrigger()
+	case a.HasSchemaChange():
+		t = a.GetSchemaChange().GetTrigger()
+	}
+	if t == nil || t.GetResolverQl() == "" {
+		return nil
+	}
+	rendered, err := canonicalResolverQl(t.GetResolverQl())
+	if err != nil {
+		return invalid("%s.trigger.resolver_ql: %v", kind, err)
+	}
+	t.SetRenderedResolverQl(rendered)
+	return nil
+}
+
 func storedAlertKind(a *alertsv2.Alert) string {
 	switch {
 	case a.HasIssueLifecycle():
@@ -95,20 +118,25 @@ func (al *alertsSrv) Upsert(_ context.Context, req *servicesv2.UpsertRequest) (*
 	if kind == "" {
 		return nil, invalid("kind: exactly one kind is required")
 	}
+	if err := renderTrigger(kind, next); err != nil {
+		return nil, err
+	}
 	if exists {
-		if (stored.ConfigNamespace == nil) != (req.ConfigNamespace == nil) || deref(stored.ConfigNamespace) != deref(req.ConfigNamespace) {
+		if stored.ConfigNamespace != nil && (req.ConfigNamespace == nil || *stored.ConfigNamespace != *req.ConfigNamespace) {
 			return nil, status.Errorf(codes.FailedPrecondition,
 				"the alert has the config namespace %s, the request sent %s: they must be equal", nsText(stored.ConfigNamespace), nsText(req.ConfigNamespace))
 		}
 		if k := storedAlertKind(stored); k != kind {
-			return nil, invalid("kind: the alert is %s, it cannot change to %s", k, kind)
+			return nil, status.Errorf(codes.FailedPrecondition, "the alert is %s, it cannot change to %s", k, kind)
 		}
 		next.Id = stored.Id
 		next.CreatedAt = stored.CreatedAt
 		next.IsDisabled = stored.IsDisabled
+		next.ConfigNamespace = stored.ConfigNamespace
 	}
 	if req.Template != nil {
 		next.Template = clone(req.Template)
+		nameBlocks(next.Template.GetStructured())
 	}
 	if req.ConfigNamespace != nil {
 		next.ConfigNamespace = proto.String(*req.ConfigNamespace)
@@ -119,6 +147,19 @@ func (al *alertsSrv) Upsert(_ context.Context, req *servicesv2.UpsertRequest) (*
 	next.Etag = s.nextEtag()
 	s.alerts[req.Fqn] = next
 	return &servicesv2.UpsertResponse{Alert: clone(next), Created: !exists}, nil
+}
+
+// nameBlocks gives each template block with no name a name, as the server
+// does. A block in both tiers with the same content gets one name.
+func nameBlocks(t *templatesv2.StructuredTemplate) {
+	if t == nil {
+		return
+	}
+	for _, b := range append(append([]*templatesv2.TemplateBlock(nil), t.GetSummary()...), t.GetIssueDetails()...) {
+		if !b.HasName() {
+			b.SetName(fmt.Sprintf("block-%x", sha256.Sum256([]byte(b.GetContent())))[:14])
+		}
+	}
 }
 
 func nsText(ns *string) string {

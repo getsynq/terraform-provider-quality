@@ -227,3 +227,49 @@ resources:
       - config.fabric.access_token
       - config.fabric.service_principal.client_secret
       - config.db2.password
+
+  - name: quality_alert
+    upsert: synq.alerts.services.v2.UpsertRequest
+    read: synq.alerts.v2.Alert
+    exclude:
+      - created_at
+      # A config namespace sent with an ownership_id is refused, and the
+      # provider sends a config namespace on every write. The `alert` of a
+      # `quality_ownership` configures the alert of one ownership.
+      - issue_lifecycle.owner.ownership_id
+      - schema_change.owner.ownership_id
+      # A cycle: Query contains Query. A selection as code uses resolver_ql.
+      - issue_lifecycle.trigger.query
+      - schema_change.trigger.query
+    computed:
+      - id
+      - etag
+      - config_namespace
+    use_state_for_unknown:
+      - id
+    force_replace:
+      # The API fixes the fqn and the owner when it creates an alert. The
+      # resource also replaces the alert when its kind changes.
+      - fqn
+      - issue_lifecycle.owner
+      - schema_change.owner
+    optional_computed:
+      - is_disabled
+    read_from:
+      issue_lifecycle.trigger.resolver_ql: rendered_resolver_ql
+      schema_change.trigger.resolver_ql: rendered_resolver_ql
+    custom_type:
+      # Semantic equality: two texts are equal if TranslateResolverQl gives
+      # the same canonical form.
+      issue_lifecycle.trigger.resolver_ql: resolverql
+      schema_change.trigger.resolver_ql: resolverql
+    required:
+      # The trigger needs a selection, and the provider has no query.
+      - issue_lifecycle.trigger.resolver_ql
+      - schema_change.trigger.resolver_ql
+    description:
+      id: The `fqn` of the alert. The API makes the UUID of an alert, so the provider uses the `fqn` as the id.
+      issue_lifecycle.owner.owner_path: >-
+        The owner of this alert: the `entity_id` of the `quality_owner`, in the form `owner-<uuid>`.
+      schema_change.owner.owner_path: >-
+        The owner of this alert: the `entity_id` of the `quality_owner`, in the form `owner-<uuid>`.

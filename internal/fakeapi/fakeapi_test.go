@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	servicesv2 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/alerts/services/v2"
+	templatesv2 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/alerts/templates/v2"
 	alertsv2 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/alerts/v2"
 	dataproductsv2 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/dataproducts/v2"
 	membersv1 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/domains/members/v1"
@@ -279,6 +280,38 @@ func TestAlerts(t *testing.T) {
 	must(al.Delete(ctx, &servicesv2.DeleteRequest{Identifier: byFqn}))
 	_, err = al.Delete(ctx, &servicesv2.DeleteRequest{Identifier: byFqn})
 	wantCode(t, err, codes.NotFound)
+}
+
+func TestAlertAdoptionAndBlockNames(t *testing.T) {
+	_, c := fakeapi.Start(t)
+	ctx := context.Background()
+	al := c.Alerts()
+	kind := &servicesv2.UpsertRequest_SchemaChange{SchemaChange: &alertsv2.SchemaChangeAlert{}}
+
+	// An alert of the app has no namespace. A write with a namespace adopts it.
+	must(al.Upsert(ctx, &servicesv2.UpsertRequest{Fqn: "app.a", Name: "A", Kind: kind}))
+	adopted := must(al.Upsert(ctx, &servicesv2.UpsertRequest{Fqn: "app.a", Name: "A", Kind: kind, ConfigNamespace: proto.String(tofu)}))
+	if adopted.Alert.GetConfigNamespace() != tofu {
+		t.Fatalf("alert = %v, want it adopted", adopted.Alert)
+	}
+	// A deploy with no namespace stores "". Another namespace cannot write it.
+	must(al.Upsert(ctx, &servicesv2.UpsertRequest{Fqn: "cli.a", Name: "A", Kind: kind, ConfigNamespace: proto.String("")}))
+	_, err := al.Upsert(ctx, &servicesv2.UpsertRequest{Fqn: "cli.a", Name: "A", Kind: kind, ConfigNamespace: proto.String(tofu)})
+	wantCode(t, err, codes.FailedPrecondition)
+	// The kind is fixed.
+	_, err = al.Upsert(ctx, &servicesv2.UpsertRequest{Fqn: "app.a", Name: "A", ConfigNamespace: proto.String(tofu),
+		Kind: &servicesv2.UpsertRequest_IncidentLifecycle{IncidentLifecycle: &alertsv2.IncidentLifecycleAlert{}}})
+	wantCode(t, err, codes.FailedPrecondition)
+
+	tpl := &templatesv2.AlertTemplate{Body: &templatesv2.AlertTemplate_Structured{Structured: &templatesv2.StructuredTemplate{
+		Summary:      []*templatesv2.TemplateBlock{{Content: "x"}, {Name: proto.String("mine"), Content: "y"}},
+		IssueDetails: []*templatesv2.TemplateBlock{{Content: "x"}},
+	}}}
+	named := must(al.Upsert(ctx, &servicesv2.UpsertRequest{Fqn: "app.a", Name: "A", Kind: kind, ConfigNamespace: proto.String(tofu), Template: tpl}))
+	st := named.Alert.GetTemplate().GetStructured()
+	if n := st.GetSummary()[0].GetName(); n == "" || n != st.GetIssueDetails()[0].GetName() || st.GetSummary()[1].GetName() != "mine" {
+		t.Fatalf("template = %v, want one server name for the block x", st)
+	}
 }
 
 func TestUsers(t *testing.T) {
