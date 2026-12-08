@@ -3,8 +3,10 @@ package common
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -154,31 +156,61 @@ func IDOrNew(id types.String) string {
 // example for a nested object with no attributes. So the etag of a plan that
 // changes nothing else keeps its stored value.
 //
+// written names other top-level computed attributes that a write can change,
+// for example the outputs that the server makes. UpdatePlanned treats them as
+// the etag.
+//
 // UpdatePlanned returns false on a create or a destroy.
-func UpdatePlanned(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) (bool, diag.Diagnostics) {
+func UpdatePlanned(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse, written ...string) (bool, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
 		return false, diags
 	}
-	etagPath := tftypes.NewAttributePath().WithAttributeName("etag")
+	names := append([]string{"etag"}, written...)
 	diffs, err := resp.Plan.Raw.Diff(req.State.Raw)
 	if err != nil {
 		diags.AddError("Cannot compare the plan with the state", err.Error())
 		return false, diags
 	}
+	ignored := func(p *tftypes.AttributePath) bool {
+		steps := p.Steps()
+		if len(steps) == 0 {
+			// The diff of the whole object.
+			return true
+		}
+		name, ok := steps[0].(tftypes.AttributeName)
+		return ok && slices.Contains(names, string(name))
+	}
 	changed := false
 	for _, d := range diffs {
-		if !d.Path.Equal(etagPath) {
+		if !ignored(d.Path) {
 			changed = true
 			break
 		}
 	}
-	if changed {
-		diags.Append(resp.Plan.SetAttribute(ctx, path.Root("etag"), types.StringUnknown())...)
-		return true, diags
+	for _, name := range names {
+		if changed {
+			var v attr.Value
+			diags.Append(resp.Plan.GetAttribute(ctx, path.Root(name), &v)...)
+			if diags.HasError() {
+				return false, diags
+			}
+			unknown, err := unknownOf(ctx, v)
+			if err != nil {
+				diags.AddError("Cannot plan "+name, err.Error())
+				return false, diags
+			}
+			diags.Append(resp.Plan.SetAttribute(ctx, path.Root(name), unknown)...)
+			continue
+		}
+		var v attr.Value
+		diags.Append(req.State.GetAttribute(ctx, path.Root(name), &v)...)
+		diags.Append(resp.Plan.SetAttribute(ctx, path.Root(name), v)...)
 	}
-	var etag types.String
-	diags.Append(req.State.GetAttribute(ctx, path.Root("etag"), &etag)...)
-	diags.Append(resp.Plan.SetAttribute(ctx, path.Root("etag"), etag)...)
-	return false, diags
+	return changed, diags
+}
+
+// unknownOf returns the unknown value of the type of v.
+func unknownOf(ctx context.Context, v attr.Value) (attr.Value, error) {
+	return v.Type(ctx).ValueFromTerraform(ctx, tftypes.NewValue(v.Type(ctx).TerraformType(ctx), tftypes.UnknownValue))
 }

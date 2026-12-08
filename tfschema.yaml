@@ -125,3 +125,54 @@ resources:
       definition.parts.entity_id: >-
         The opaque entity id of one asset. Get it from the `id` of the `quality_entity`
         data source. Do not construct or change an entity id.
+
+  - name: quality_integration
+    upsert: synq.integrations.v1.UpdateIntegrationRequest
+    read: synq.integrations.v1.Integration
+    exclude:
+      # The id of the resource. The read message has it as id.
+      - integration_id
+      - created_at
+      - updated_at
+      # A hint for an app. The server checks each action.
+      - capabilities
+    computed:
+      - id
+      - etag
+      - platform
+      - dialect
+      - outputs
+    use_state_for_unknown:
+      - id
+      - platform
+      - dialect
+    required:
+      # The API requires it on create.
+      - title
+    optional_computed:
+      # The resource calls EnableIntegration or DisableIntegration.
+      - disabled
+    keep_stored_below:
+      # An update merges the config into the stored config: an omitted field
+      # keeps its value, and an empty string or list does not clear it.
+      - config
+    write_only:
+      - config.bigquery.service_account_key
+      - config.snowflake.password
+      - config.snowflake.key_pair.private_key_secret
+      - config.snowflake.key_pair.private_key_passphrase
+      - config.redshift.password
+      - config.postgres.password
+      - config.mysql.password
+      - config.clickhouse.password
+      - config.databricks.token
+      - config.databricks.oauth_m2m.client_secret
+      - config.trino.basic.password
+      - config.mssql.password
+      - config.oracle.password
+      - config.duckdb.access_token
+      - config.athena.access_key.secret_access_key
+      - config.dbt_cloud.token
+      - config.fabric.access_token
+      - config.fabric.service_principal.client_secret
+      - config.db2.password

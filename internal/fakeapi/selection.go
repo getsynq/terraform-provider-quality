@@ -159,21 +159,6 @@ func (s *Server) PutIntegration(i *integrationsv1.Integration) {
 	s.integrations = append(s.integrations, clone(i))
 }
 
-// ListIntegrations returns the stored integrations. It applies the disabled filter.
-func (i *integrationsSrv) ListIntegrations(_ context.Context, req *integrationsv1.ListIntegrationsRequest) (*integrationsv1.ListIntegrationsResponse, error) {
-	s := i.s
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	resp := &integrationsv1.ListIntegrationsResponse{}
-	for _, in := range s.integrations {
-		if req.Disabled != nil && in.GetDisabled() != req.GetDisabled() {
-			continue
-		}
-		resp.Integrations = append(resp.Integrations, clone(in))
-	}
-	return resp, nil
-}
-
 // SetQueryResult sets the entity ids that ResolveQuery returns for the
 // ResolverQL text. The fake compares the canonical forms. A text with no
 // result matches nothing.

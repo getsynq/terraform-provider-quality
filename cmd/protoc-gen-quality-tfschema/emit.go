@@ -13,6 +13,10 @@ import (
 	"github.com/getsynq/terraform-provider-quality/internal/protoschema"
 )
 
+// keepStoredImport is the package of the plan modifier of a
+// keep_stored_below attribute.
+const keepStoredImport = "github.com/getsynq/terraform-provider-quality/internal/resources/common"
+
 const (
 	fwPath        = "github.com/hashicorp/terraform-plugin-framework/"
 	validatorPath = "github.com/hashicorp/terraform-plugin-framework-validators/"
@@ -441,7 +445,10 @@ func (e *emitter) attribute(a *Attr) {
 	}
 	var mods []string
 	pm := fwPath + "resource/schema/" + fam + "planmodifier"
-	if a.UseState {
+	switch {
+	case a.UseState && a.KeepStored:
+		mods = append(mods, e.q(keepStoredImport, "KeepStored")+"()")
+	case a.UseState:
 		mods = append(mods, e.q(pm, "UseStateForUnknown")+"()")
 	}
 	if a.Replace {

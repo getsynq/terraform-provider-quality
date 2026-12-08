@@ -82,7 +82,11 @@ type Attr struct {
 	// Default tells if the attribute has the zero value of its type as default.
 	Default  bool
 	UseState bool
-	Replace  bool
+	// KeepStored tells if the attribute is below a keep_stored_below path.
+	// Its plan modifier is common.KeepStored, not UseStateForUnknown: the plan
+	// keeps a stored null only if the object above it is in the state.
+	KeepStored bool
+	Replace    bool
 	// ZeroIsNull tells if a zero value on read gives null.
 	ZeroIsNull bool
 	// WriteOnly tells if the attribute is the `<field>_wo` attribute of a
@@ -157,16 +161,16 @@ type builder struct {
 	msgs map[protoreflect.FullName]*protogen.Message
 
 	exclude, computed, useState, required, replace, optComp, flatten, writeOnly *pathSet
-	keepStored                                                                 *pathSet
+	keepStored                                                                  *pathSet
 	// collDepth counts the lists and maps above the object that is built.
-	collDepth int
-	writeOnlyAttrs []*WriteOnlyAttr
-	readFrom                                                         map[string]string
-	readFromUsed                                                     map[string]bool
-	customType                                                       map[string]string
-	customTypeUsed                                                   map[string]bool
-	description                                                      map[string]string
-	descriptionUsed                                                  map[string]bool
+	collDepth       int
+	writeOnlyAttrs  []*WriteOnlyAttr
+	readFrom        map[string]string
+	readFromUsed    map[string]bool
+	customType      map[string]string
+	customTypeUsed  map[string]bool
+	description     map[string]string
+	descriptionUsed map[string]bool
 
 	objects map[protoreflect.FullName]*Object
 	paths   map[protoreflect.FullName]string
@@ -520,7 +524,7 @@ func (b *builder) finishAttr(a *Attr) error {
 	case required || protoschema.Required(a.Write.Field.Desc):
 		a.Required = true
 	case keep && b.collDepth == 0 && !inOneof(a.Write.Field):
-		a.Optional, a.Computed, a.UseState = true, true, true
+		a.Optional, a.Computed, a.UseState, a.KeepStored = true, true, true, true
 	default:
 		a.Optional = true
 		if !a.Write.Value().Desc.HasPresence() && !inMessageOneof(a.Write.Field) {
@@ -722,6 +726,9 @@ func objectSig(o *Object) string {
 	for _, a := range o.Attrs {
 		fmt.Fprintf(&sb, "%s:%s:%v%v%v%v%v%v%v%v;", a.Name, typeSig(a.Kind, a.Coll, a.Elem, a.Object),
 			a.Required, a.Optional, a.Computed, a.Default, a.UseState, a.Replace, a.ZeroIsNull, a.WriteOnly)
+		if a.KeepStored {
+			sb.WriteString("keep;")
+		}
 		if a.Read != nil {
 			fmt.Fprintf(&sb, "r=%s;", a.Read.Field.Desc.Name())
 		}

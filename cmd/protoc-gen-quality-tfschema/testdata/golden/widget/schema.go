@@ -25,9 +25,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/float64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listdefault"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/mapdefault"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/objectplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -529,13 +527,13 @@ func ServerAttributes() map[string]schema.Attribute {
 			Description:   "Name of the server.",
 			Optional:      true,
 			Computed:      true,
-			PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			PlanModifiers: []planmodifier.String{common.KeepStored()},
 		},
 		"notes": schema.ListAttribute{
 			Optional:      true,
 			Computed:      true,
 			ElementType:   types.StringType,
-			PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
+			PlanModifiers: []planmodifier.List{common.KeepStored()},
 		},
 	}
 }
@@ -623,7 +621,7 @@ func CertificateAttributes() map[string]schema.Attribute {
 			Description:   "The public part.",
 			Optional:      true,
 			Computed:      true,
-			PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			PlanModifiers: []planmodifier.String{common.KeepStored()},
 		},
 		"private_key_wo": schema.StringAttribute{
 			Description: "The private key. Write-only, masked on reads.\n\nWrite-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `private_key_wo_version` changed.",
@@ -716,27 +714,27 @@ func SettingsAttributes() map[string]schema.Attribute {
 			Description:   "A host.",
 			Optional:      true,
 			Computed:      true,
-			PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			PlanModifiers: []planmodifier.String{common.KeepStored()},
 		},
 		"names": schema.ListAttribute{
 			Optional:      true,
 			Computed:      true,
 			ElementType:   types.StringType,
-			PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
+			PlanModifiers: []planmodifier.List{common.KeepStored()},
 		},
 		"main": schema.SingleNestedAttribute{
 			Description:   "The main server.",
 			Optional:      true,
 			Computed:      true,
 			Attributes:    ServerAttributes(),
-			PlanModifiers: []planmodifier.Object{objectplanmodifier.UseStateForUnknown()},
+			PlanModifiers: []planmodifier.Object{common.KeepStored()},
 		},
 		"extra": schema.ListNestedAttribute{
 			Description:   "A part of a kitchen.",
 			Optional:      true,
 			Computed:      true,
 			NestedObject:  schema.NestedAttributeObject{Attributes: PartAttributes()},
-			PlanModifiers: []planmodifier.List{listplanmodifier.UseStateForUnknown()},
+			PlanModifiers: []planmodifier.List{common.KeepStored()},
 		},
 		"password_wo": schema.StringAttribute{
 			Description: "A password. Write-only, masked on reads.\n\nWrite-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `password_wo_version` changed.\n\nSet at most one of `password_wo`, `certificate`.",

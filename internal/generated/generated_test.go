@@ -9,14 +9,16 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/getsynq/terraform-provider-quality/internal/generated/integration"
 	"github.com/getsynq/terraform-provider-quality/internal/generated/owner"
 	"github.com/getsynq/terraform-provider-quality/internal/generated/ownership"
 )
 
 func TestSchemasAreValid(t *testing.T) {
 	for name, s := range map[string]schema.Schema{
-		"quality_owner":     owner.Schema(),
-		"quality_ownership": ownership.Schema(),
+		"quality_owner":       owner.Schema(),
+		"quality_ownership":   ownership.Schema(),
+		"quality_integration": integration.Schema(),
 	} {
 		if diags := s.ValidateImplementation(context.Background()); diags.HasError() {
 			t.Errorf("%s: %v", name, diags)

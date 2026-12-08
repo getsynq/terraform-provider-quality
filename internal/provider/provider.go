@@ -17,6 +17,7 @@ import (
 	"github.com/getsynq/terraform-provider-quality/internal/resources/dataproduct"
 	"github.com/getsynq/terraform-provider-quality/internal/resources/domainmember"
 	"github.com/getsynq/terraform-provider-quality/internal/resources/entity"
+	"github.com/getsynq/terraform-provider-quality/internal/resources/integration"
 	"github.com/getsynq/terraform-provider-quality/internal/resources/owner"
 	"github.com/getsynq/terraform-provider-quality/internal/resources/ownership"
 	"github.com/getsynq/terraform-provider-quality/internal/resources/user"
@@ -132,6 +133,7 @@ func (p *qualityProvider) Resources(context.Context) []func() resource.Resource 
 	return []func() resource.Resource{
 		dataproduct.NewResource,
 		domainmember.NewResource,
+		integration.NewResource,
 		owner.NewResource,
 		ownership.NewResource,
 		user.NewResource,
