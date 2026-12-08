@@ -9,6 +9,7 @@ import (
 	synqv1 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/v1"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -67,6 +68,17 @@ func (s *Server) Ownership(id string) (*ownersv1.Ownership, bool) {
 		return nil, false
 	}
 	return clone(o), true
+}
+
+// withOwnerNamespace returns a copy of o with owner_config_namespace, the
+// config namespace of its owner, as the server reads it. The caller holds
+// s.mu.
+func (s *Server) withOwnerNamespace(o *ownersv1.Ownership) *ownersv1.Ownership {
+	o = clone(o)
+	if owner, ok := s.owners[o.OwnerId]; ok && !s.legacy && owner.GetConfigNamespace() != "" {
+		o.OwnerConfigNamespace = proto.String(owner.GetConfigNamespace())
+	}
+	return o
 }
 
 // storeOrigin returns the config origin to store after a write.
@@ -236,7 +248,7 @@ func (o *ownersSrv) UpsertOwnership(_ context.Context, req *ownersv1.UpsertOwner
 	}
 	next.Etag = s.nextEtag()
 	s.ownerships[req.Id] = next
-	return &ownersv1.UpsertOwnershipResponse{Ownership: clone(next)}, nil
+	return &ownersv1.UpsertOwnershipResponse{Ownership: s.withOwnerNamespace(next)}, nil
 }
 
 func (o *ownersSrv) BatchGetOwnerships(_ context.Context, req *ownersv1.BatchGetOwnershipsRequest) (*ownersv1.BatchGetOwnershipsResponse, error) {
@@ -246,7 +258,7 @@ func (o *ownersSrv) BatchGetOwnerships(_ context.Context, req *ownersv1.BatchGet
 	resp := &ownersv1.BatchGetOwnershipsResponse{Ownerships: map[string]*ownersv1.Ownership{}}
 	for _, id := range req.Ids {
 		if os, ok := s.ownerships[id]; ok {
-			resp.Ownerships[id] = clone(os)
+			resp.Ownerships[id] = s.withOwnerNamespace(os)
 		}
 	}
 	return resp, nil

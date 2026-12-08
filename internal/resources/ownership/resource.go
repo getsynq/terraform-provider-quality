@@ -157,8 +157,9 @@ func fromAPI(ctx context.Context, m *gen.Model, o *ownersv1.Ownership) diag.Diag
 	}
 	prior := m.ConfigNamespace
 	diags := m.FromProto(ctx, o)
-	// The read has no config namespace: keep the value of the last write.
-	m.ConfigNamespace = common.ReadNamespace(prior, "")
+	// An ownership has the namespace of its owner. If the owner has none,
+	// keep the value of the last write.
+	m.ConfigNamespace = common.ReadNamespace(prior, o.GetOwnerConfigNamespace())
 	return diags
 }
 

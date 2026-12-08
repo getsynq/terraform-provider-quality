@@ -49,6 +49,8 @@ resources:
       - deleted_at
       # A cycle: Query contains Query. A selection as code uses resolver_ql.
       - selection.query.public_query
+      # The read gives it, and the resource reads it into config_namespace.
+      - owner_config_namespace
     computed:
       - id
       - etag

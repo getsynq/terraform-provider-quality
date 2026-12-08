@@ -7,7 +7,7 @@ managed:
     - file_option: go_package_prefix
       value: buf.build/gen/go/getsynq/api/protocolbuffers/go
 inputs:
-  - module: buf.build/getsynq/api:21a2c6bde0bb4502a9272b8af39dd9ee
+  - module: buf.build/getsynq/api:3fdda646aab34f15827cad43ba4fcde8
 plugins:
   - local: ["go", "run", "./cmd/protoc-gen-quality-tfschema"]
     out: internal/generated

@@ -398,8 +398,14 @@ func TestOwnershipRefusesOtherNamespace(t *testing.T) {
 				ExpectError: regexp.MustCompile(`Cannot update the ownership: another tool manages its owner`),
 			},
 			{
+				// The read gives the namespace of the owner, so the next plan
+				// of the same configuration refuses too.
 				Config:      queryConfig(fmt.Sprintf("%q", ownerB), rql, ""),
-				Destroy:     true,
+				ExpectError: regexp.MustCompile(`Cannot update the ownership: another tool manages its owner`),
+			},
+			{
+				// A configuration without the ownership deletes it.
+				Config:      "locals {}",
 				ExpectError: regexp.MustCompile(`Cannot delete the ownership: another tool manages it`),
 			},
 			{

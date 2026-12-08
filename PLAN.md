@@ -164,9 +164,8 @@ The CRUD, import and plan code of the two resources, with the tests of `AGENTS.m
 - Send the stored value of each ownership `alert` field that the configuration does not set.
 - The refusal for an owner needs A1. The refusal for an ownership needs A3: until then, the ownership resource reads its owner and refuses if the owner has another namespace.
 - Examples in `examples/resources/quality_owner/` and `examples/resources/quality_ownership/`, with an import example.
-- Todo: an import of an ownership reads `owner_config_namespace` of the read. Until then the
-  import gives a null `config_namespace`, and `TestAccOwnership` fails at its import step. The field is not
-  in the pinned SDK until the public protos are published again.
+- A read of an ownership gives the `config_namespace` of its owner, from `owner_config_namespace`. After
+  another tool takes the owner, the next plan refuses the ownership.
 
 ### WP5 Data sources `quality_user` and `quality_entity`: done
 
@@ -197,10 +196,9 @@ The steps:
 - The query parts of the definition compare as a list in any order, each in its canonical form. The pinned parts compare as a set of entity ids. Part ids are not compared.
 - If the configuration changes the order of its own parts, the plan shows one update.
 
-### WP8 `quality_domain`: blocked (the publish of the public protos)
+### WP8 `quality_domain`: todo
 
-A4 is merged on the server. The public protos with its fields are not published yet. A
-local API server on 2026-12-08 showed the rules of `config_namespace`, `expected_config_namespace` and
+A4 is merged on the server, and the pinned SDK has its fields. A local API server on 2026-12-08 showed the rules of `config_namespace`, `expected_config_namespace` and
 `validate_only` on `Upsert` as the spec gives them.
 
 ### WP9 `quality_alert`: blocked (A5)
