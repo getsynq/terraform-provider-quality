@@ -6,7 +6,10 @@ import (
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/domains/members/v1/membersv1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/domains/v2/domainsv2grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/entities/coordinates/v1/coordinatesv1grpc"
+	"buf.build/gen/go/getsynq/api/grpc/go/synq/entities/entities/v1/entitiesv1grpc"
+	"buf.build/gen/go/getsynq/api/grpc/go/synq/entities/folders/v1/foldersv1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/entities/resolve/v1/resolvev1grpc"
+	"buf.build/gen/go/getsynq/api/grpc/go/synq/integrations/v1/integrationsv1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/owners/v1/ownersv1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/queries/v1/queriesv1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/users/v1/usersv1grpc"
@@ -58,4 +61,19 @@ func (c *Client) Queries() queriesv1grpc.QueriesServiceClient {
 // Coordinates returns the client of synq.entities.coordinates.v1.DatabaseCoordinatesService.
 func (c *Client) Coordinates() coordinatesv1grpc.DatabaseCoordinatesServiceClient {
 	return coordinatesv1grpc.NewDatabaseCoordinatesServiceClient(c.Conn)
+}
+
+// Entities returns the client of synq.entities.entities.v1.EntitiesService.
+func (c *Client) Entities() entitiesv1grpc.EntitiesServiceClient {
+	return entitiesv1grpc.NewEntitiesServiceClient(c.Conn)
+}
+
+// Folders returns the client of synq.entities.folders.v1.FoldersService.
+func (c *Client) Folders() foldersv1grpc.FoldersServiceClient {
+	return foldersv1grpc.NewFoldersServiceClient(c.Conn)
+}
+
+// Integrations returns the client of synq.integrations.v1.IntegrationsService.
+func (c *Client) Integrations() integrationsv1grpc.IntegrationsServiceClient {
+	return integrationsv1grpc.NewIntegrationsServiceClient(c.Conn)
 }

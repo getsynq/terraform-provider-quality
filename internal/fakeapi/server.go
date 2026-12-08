@@ -21,7 +21,10 @@ import (
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/domains/members/v1/membersv1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/domains/v2/domainsv2grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/entities/coordinates/v1/coordinatesv1grpc"
+	"buf.build/gen/go/getsynq/api/grpc/go/synq/entities/entities/v1/entitiesv1grpc"
+	"buf.build/gen/go/getsynq/api/grpc/go/synq/entities/folders/v1/foldersv1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/entities/resolve/v1/resolvev1grpc"
+	"buf.build/gen/go/getsynq/api/grpc/go/synq/integrations/v1/integrationsv1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/owners/v1/ownersv1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/queries/v1/queriesv1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/users/v1/usersv1grpc"
@@ -29,6 +32,9 @@ import (
 	dataproductsv2 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/dataproducts/v2"
 	domainsv2 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/domains/v2"
 	coordinatesv1 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/entities/coordinates/v1"
+	foldersv1 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/entities/folders/v1"
+	entitiesv1 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/entities/v1"
+	integrationsv1 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/integrations/v1"
 	ownersv1 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/owners/v1"
 	usersv1 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/users/v1"
 	"google.golang.org/grpc"
@@ -62,6 +68,13 @@ type Server struct {
 	sqlTables    map[string][]*coordinatesv1.DatabaseCoordinates
 	noEntityIDs  bool
 
+	entityInfo     map[string]*entitiesv1.Entity // by entity id
+	folders        map[string]*foldersv1.Folder  // by folder entity id
+	folderChildren map[string][]string           // parent id ("" for the roots) -> folder ids
+	breadcrumbs    map[string][][]string         // entity id -> breadcrumbs of folder ids
+	integrations   []*integrationsv1.Integration
+	queryResults   map[string][]string // canonical resolver_ql -> entity ids
+
 	ownersSrv
 	dataproductsSrv
 	domainsSrv
@@ -71,6 +84,9 @@ type Server struct {
 	resolveSrv
 	queriesSrv
 	coordinatesSrv
+	entitiesSrv
+	foldersSrv
+	integrationsSrv
 }
 
 // New returns an empty fake with the namespace rules of the current server.
@@ -88,6 +104,12 @@ func New() *Server {
 		entities:     map[string]bool{},
 		aliases:      map[string]string{},
 		sqlTables:    map[string][]*coordinatesv1.DatabaseCoordinates{},
+
+		entityInfo:     map[string]*entitiesv1.Entity{},
+		folders:        map[string]*foldersv1.Folder{},
+		folderChildren: map[string][]string{},
+		breadcrumbs:    map[string][][]string{},
+		queryResults:   map[string][]string{},
 	}
 	s.ownersSrv.s = s
 	s.dataproductsSrv.s = s
@@ -98,6 +120,9 @@ func New() *Server {
 	s.resolveSrv.s = s
 	s.queriesSrv.s = s
 	s.coordinatesSrv.s = s
+	s.entitiesSrv.s = s
+	s.foldersSrv.s = s
+	s.integrationsSrv.s = s
 	return s
 }
 
@@ -112,6 +137,9 @@ func (s *Server) Register(g *grpc.Server) {
 	resolvev1grpc.RegisterIdentifierResolveServiceServer(g, &s.resolveSrv)
 	queriesv1grpc.RegisterQueriesServiceServer(g, &s.queriesSrv)
 	coordinatesv1grpc.RegisterDatabaseCoordinatesServiceServer(g, &s.coordinatesSrv)
+	entitiesv1grpc.RegisterEntitiesServiceServer(g, &s.entitiesSrv)
+	foldersv1grpc.RegisterFoldersServiceServer(g, &s.foldersSrv)
+	integrationsv1grpc.RegisterIntegrationsServiceServer(g, &s.integrationsSrv)
 }
 
 // Start starts the fake on a bufconn listener and returns it with a client
