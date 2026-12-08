@@ -46,7 +46,9 @@ the generator, `tfschema.yaml`, a description or an example.
 | `internal/resources/<name>/` | One package for each resource or data source: hand-written CRUD and plan code. |
 | `internal/generated/<name>/` | The generated schema, model structs and attribute types. Do not edit. |
 | `internal/protoschema/` | Reads proto descriptors: required fields, oneofs, enums, comments. |
-| `cmd/protoc-gen-quality-tfschema/` | The `protoc` plugin that writes `internal/generated/`. |
+| `cmd/protoc-gen-quality-tfschema/` | The `protoc` plugin that writes `internal/generated/`. Its golden tests are in `testdata/` and `goldentest/`. |
+| `internal/tfproto/` | The helpers that the generated `ToProto` and `FromProto` call. |
+| `internal/acctest/` | The test setup: provider factories, the OpenTofu binary, the acceptance pre-checks. |
 | `tfschema.yaml` | Maps each resource to its proto messages and lists the provider-only field behaviour. |
 | `internal/fakeapi/` | An in-process fake of the public API for unit tests. |
 | `examples/` | The HCL examples that `tfplugindocs` puts on the registry pages. |

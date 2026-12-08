@@ -1,0 +1,10 @@
+# Generates the Go code of the test proto, so that the golden files compile.
+version: v2
+inputs:
+  - directory: proto
+plugins:
+  - local: ["go", "tool", "protoc-gen-go"]
+    out: testpb
+    opt:
+      - module=github.com/getsynq/terraform-provider-quality/cmd/protoc-gen-quality-tfschema/testdata/testpb
+      - default_api_level=API_HYBRID

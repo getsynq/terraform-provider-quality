@@ -1,0 +1,27 @@
+resources:
+  - name: quality_widget
+    upsert: quality.test.v1.WidgetRequest
+    read: quality.test.v1.Widget
+    exclude:
+      - validate_only
+      - created_at
+      - created_by
+      - kitchen.cycle.next
+      - kitchen.unmappable
+    computed:
+      - id
+      - etag
+      - entity_id
+    use_state_for_unknown:
+      - id
+      - entity_id
+    required:
+      - name
+    force_replace:
+      - parent_id
+    optional_computed:
+      - kitchen.label
+    flatten:
+      - tags
+    read_from:
+      query: rendered_query

@@ -1,0 +1,16 @@
+# Generates internal/generated from the public protos. The input commit must be
+# the commit of the Go SDK version in go.mod. scripts/check-api-pin.sh checks it.
+version: v2
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: buf.build/gen/go/getsynq/api/protocolbuffers/go
+inputs:
+  - module: buf.build/getsynq/api:21a2c6bde0bb4502a9272b8af39dd9ee
+plugins:
+  - local: ["go", "run", "./cmd/protoc-gen-quality-tfschema"]
+    out: internal/generated
+    strategy: all
+    opt:
+      - config=tfschema.yaml

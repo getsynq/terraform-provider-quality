@@ -1,0 +1,163 @@
+syntax = "proto3";
+
+package quality.test.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/any.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/getsynq/terraform-provider-quality/cmd/protoc-gen-quality-tfschema/testdata/testpb;testpb";
+
+// A widget. The golden test of the generator reads it.
+message Widget {
+  // Id of the widget.
+  string id = 1;
+  // Output-only. A stable id that the server makes.
+  string entity_id = 2;
+  // Name of the widget.
+  string name = 3;
+  // Tags of the widget.
+  repeated string tags = 4;
+  // Every type that the generator maps.
+  Kitchen kitchen = 5;
+  // Output-only. The query in canonical form.
+  string rendered_query = 6;
+  // Entity tag of the last write.
+  string etag = 7;
+  // Id of the parent widget.
+  string parent_id = 8;
+  // When the widget was created. Output-only.
+  google.protobuf.Timestamp created_at = 9;
+  // Who created the widget. Output-only.
+  Actor created_by = 10;
+}
+
+// A wrapper that gives the tags presence on a partial update.
+message TagList {
+  repeated string tags = 1;
+}
+
+message WidgetRequest {
+  // Id of the widget.
+  string id = 1 [(buf.validate.field).string.uuid = true];
+  // Name of the widget. Required on create.
+  optional string name = 2 [(buf.validate.field).string.min_len = 1];
+  // Tags. Omit to keep the stored tags.
+  optional TagList tags = 3;
+  // The kitchen.
+  Kitchen kitchen = 4 [(buf.validate.field).required = true];
+  // The query, in any form.
+  string query = 5;
+  // Optional optimistic-concurrency guard.
+  optional string etag = 6;
+  // Id of the parent widget.
+  string parent_id = 7 [(buf.validate.field).string.pattern = "^[a-z]+$"];
+  // If true, the server checks the write and writes nothing.
+  bool validate_only = 8;
+}
+
+// Every type that the generator maps.
+message Kitchen {
+  option (buf.validate.message).oneof = {
+    fields: ["left", "right"]
+    required: true
+  };
+
+  // A text.
+  string text = 1; // A trailing comment.
+  // A text with presence.
+  optional string maybe_text = 2;
+  bool flag = 3;
+  // Required: the rule rejects zero.
+  int32 small = 4 [(buf.validate.field).int32.gt = 0];
+  int64 big = 5;
+  uint32 small_unsigned = 6;
+  uint64 big_unsigned = 7;
+  sint32 signed_small = 8;
+  fixed64 fixed = 9;
+  float ratio = 10;
+  double precise = 11;
+  bytes blob = 12;
+  // A color.
+  Color color = 13;
+  // Required: min_items.
+  repeated Color colors = 14 [(buf.validate.field).repeated.min_items = 1];
+  repeated int32 numbers = 15;
+  map<string, string> labels_map = 16;
+  map<string, Part> parts_by_name = 17;
+  repeated Part parts = 18;
+  google.protobuf.Timestamp starts_at = 19;
+  google.protobuf.Duration timeout = 20;
+  google.protobuf.Struct extra = 21;
+  google.protobuf.Value any_value = 22;
+  repeated google.protobuf.Timestamp times = 23;
+  Target target = 24;
+  // A person can change it in the app.
+  string label = 25;
+  // Not required: the pattern accepts the empty string.
+  string pattern_empty = 26 [(buf.validate.field).string.pattern = "^[a-z]*$"];
+  // Not required: the rule ignores the zero value.
+  string ignored = 27 [(buf.validate.field) = {
+    string: {min_len: 1}
+    ignore: IGNORE_IF_ZERO_VALUE
+  }];
+  string left = 28;
+  string right = 29;
+  oneof choice {
+    string by_name = 30;
+    int64 by_number = 31;
+  }
+  Cycle cycle = 32;
+  google.protobuf.Any unmappable = 33;
+  // buf:lint:ignore FIELD_LOWER_SNAKE_CASE
+  // A comment after a lint line.
+  //
+  // A second paragraph:
+  // - one item
+  // - another item
+  //   that continues
+  string commented = 34;
+}
+
+enum Color {
+  COLOR_UNSPECIFIED = 0;
+  COLOR_RED = 1;
+  COLOR_BLUE = 2;
+}
+
+// A part of a kitchen.
+message Part {
+  // Name of the part.
+  string name = 1 [(buf.validate.field).string.min_len = 1];
+  repeated string notes = 2;
+}
+
+// The target of a kitchen.
+message Target {
+  // Set exactly one kind.
+  oneof kind {
+    option (buf.validate.oneof).required = true;
+
+    // A part.
+    Part part = 1;
+    // A URL.
+    string url = 2;
+    // No target.
+    Empty none = 3;
+  }
+
+  // An empty message.
+  message Empty {}
+}
+
+// A message that contains itself.
+message Cycle {
+  string value = 1;
+  Cycle next = 2;
+}
+
+message Actor {
+  string email = 1;
+}

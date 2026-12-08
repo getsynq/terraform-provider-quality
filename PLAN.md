@@ -22,12 +22,10 @@ data "quality_user" "alice" {
 
 resource "quality_owner" "finance" {
   title = "Finance analytics"
-  contacts = {
-    contacts = [
-      { slack = { channel = "#finance-data" } },
-      { users = { user_emails = [data.quality_user.alice.email] } },
-    ]
-  }
+  contacts = [
+    { slack = { channel = "#finance-data" } },
+    { users = { user_emails = [data.quality_user.alice.email] } },
+  ]
 }
 
 resource "quality_ownership" "finance_marts" {
@@ -41,9 +39,8 @@ resource "quality_ownership" "finance_marts" {
 }
 ```
 
-The attribute nesting follows the proto messages (`ContactList.contacts`, `OwnershipSelection.query`).
-The example shows the shape that the generator makes. It is not final: WP1 decides whether
-`tfschema.yaml` can flatten a message with one field.
+The attribute nesting follows the proto messages (`OwnershipSelection.query`). `tfschema.yaml` flattens
+`contacts`, because `ContactList` has one field with the same name.
 
 ## Resources and data sources
 
@@ -95,7 +92,7 @@ States: `todo`, `in progress`, `blocked (<id>)`, `done`.
 - `internal/client`: TLS, client credentials through `quality-oauth-go`, the gRPC authority, the user agent, the `UNIMPLEMENTED` interceptor.
 - `Makefile`, `.goreleaser.yml`, `terraform-registry-manifest.json`, `LICENSE` (Apache-2.0).
 
-### WP1 Generator: todo
+### WP1 Generator: done
 
 Write the generator that makes the resource schemas from the protos.
 
@@ -225,6 +222,12 @@ These decisions change or add to the design spec.
 | A delete of a `quality_user` removes every stored role, also the roles added in the app. | A destroy must take the user out of the workspace. |
 | `quality_user` sends no `etag` and has no `config_namespace`. | The user RPCs have no such fields. |
 | The unit tests run with OpenTofu or Terraform at the provider address `hashicorp/quality`, on `registry.opentofu.org` for OpenTofu. | A test configuration with no `required_providers` block, for example an `import` block, finds the provider there. |
+| The generator also writes `ToProto` and `FromProto` for each model. Helpers are in `internal/tfproto`. | The resources then have no hand-written conversion. |
+| `tfschema.yaml` can flatten a field only if its message has one field with the same name. | The attribute then has the same shape as the field of the read message, so one name stays one field. |
+| A field with presence is required only with `required: true`. A field with no presence is required if a rule rejects its zero value. | protovalidate does not check an unset field with presence. |
+| An optional field with no presence is Optional and Computed, with the zero value as the default. | This is the proto3 zero value, not an API rule. The plan after an import converges. |
+| A required oneof has `ExactlyOneOf` on its first arm only. Another oneof has `ConflictsWith` on each arm. | Each error shows once. |
+| `selection.query.public_query` is excluded. | `Query` contains itself. |
 | The fake API refuses a write with no `config_namespace` to an object that has one. | The public API sets the via `api`, so the server gives it the full write rules. |
 | A delete of an object with a `source` other than `SOURCE_SYNQ` is allowed. | The `source` check protects imports and updates only. |
 

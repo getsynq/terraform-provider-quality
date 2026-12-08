@@ -16,7 +16,9 @@ vet:
 
 # Regenerates the resource schemas from the pinned public protos, then the docs.
 generate:
+	./scripts/check-api-pin.sh
 	go generate ./...
+	$(MAKE) docs
 
 docs:
 	go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs generate --provider-name quality
