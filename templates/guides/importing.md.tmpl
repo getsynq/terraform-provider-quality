@@ -1,7 +1,7 @@
 ---
 page_title: "Importing objects"
 description: |-
-  Bring owners, ownerships, data products, users and domain members that exist in Coalesce Quality under the management of OpenTofu.
+  Bring owners, ownerships, data products, users, domain members and integrations that exist in Coalesce Quality under the management of OpenTofu.
 ---
 
 # Importing objects
@@ -21,6 +21,7 @@ An import does not change the object. The first apply after the import writes th
 | `quality_data_product` | The UUID of the data product. | `9d1e2f30-4b5c-4d6e-8f70-81a2b3c4d5e6` |
 | `quality_user` | The email of the user. | `alice@example.com` |
 | `quality_domain_member` | The UUID of the domain and the UUID of the user, as `<domain_id>/<user_id>`. | `8f0c3a52-6a1e-4c55-9d0e-2f4b1c7a9e01/1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed` |
+| `quality_integration` | The UUID of the integration. The first apply after the import sends each configured secret. | `2c4e6a80-1b3d-4f5a-8c7e-9d0f1a2b3c4d` |
 
 Copy the UUID of an object from the app, or read it with the API. After the import of a `quality_user`, the `id` attribute is the UUID of the user, not the email.
 

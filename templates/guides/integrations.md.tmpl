@@ -1,0 +1,67 @@
+---
+page_title: "Integrations and their secrets"
+description: |-
+  Manage the connection of Coalesce Quality to a warehouse with `quality_integration`, rotate its secrets, and give its generated keys to the warehouse in the same apply.
+---
+
+# Integrations and their secrets
+
+`quality_integration` manages the connection of Coalesce Quality to a warehouse, a database or dbt
+Cloud. Set exactly one type in `config`, for example `snowflake`, `bigquery` or `postgres`. A change of
+the type replaces the integration.
+
+The API does not connect to the warehouse when it writes an integration. A wrong host or key shows
+after the apply, in the health of the integration in the app.
+
+## Secrets
+
+Each secret is a write-only attribute `<field>_wo`, for example `password_wo`, with a number
+`<field>_wo_version`. Write-only attributes need OpenTofu 1.11 or later, or Terraform 1.11 or later.
+
+- OpenTofu does not keep a write-only value in the state or in the plan.
+- The provider sends each set secret when it creates the integration.
+- On an update, the provider sends a secret only if its `<field>_wo_version` changed. Otherwise the API
+  keeps the stored secret.
+- The provider cannot see a secret that a person changes in the app. To send the configured secret
+  again, change its `<field>_wo_version`.
+
+To rotate a secret:
+
+1. Set the new secret, for example in a variable or from a vault data source.
+2. Increase its `<field>_wo_version`.
+3. Run `tofu apply`. The plan shows only the change of the version.
+
+{{ tffile "examples/guides/integrations/rotation.tf" }}
+
+## Attributes that the configuration does not set
+
+The API keeps the stored value of an attribute that an update does not send. It does not clear a
+value for an empty string or an empty list either. So if the configuration does not set an
+attribute of `config`, the integration keeps the stored value, and the plan shows no change. To clear
+a value, change it in the app.
+
+## A Snowflake key pair in one apply
+
+If `key_pair` is set with no keys, Coalesce Quality makes the key pair and keeps the private key. The
+public key is in `config.snowflake.key_pair.public_key`. Give it to the Snowflake user that Coalesce
+Quality signs in as. The Snowflake user takes the key without the PEM header and footer.
+
+{{ tffile "examples/guides/integrations/snowflake.tf" }}
+
+## BigQuery with no key
+
+With `BIGQUERY_AUTHENTICATION_IMPERSONATION`, the workspace service account of Coalesce Quality
+impersonates a service account in your project. Its email is in
+`outputs.bigquery.service_account_email` after the create. Give it the role
+`roles/iam.serviceAccountTokenCreator` on your service account.
+
+{{ tffile "examples/guides/integrations/bigquery.tf" }}
+
+The API gives `outputs` only in the response of a create, and of an update that changes the
+authentication. A read does not give them, so the state keeps them. After an import, `outputs` is empty
+until an apply changes the authentication.
+
+## Import
+
+Import an integration with its `id`. The import cannot read the secrets. Set each secret and its
+`<field>_wo_version` in the configuration. The first apply after the import sends them.

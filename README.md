@@ -15,6 +15,7 @@ The registry docs are on the
 - [Importing objects](docs/guides/importing.md): manage objects that exist in the app.
 - [Working with other tools](docs/guides/working-with-other-tools.md): edits in the app, the config namespace and concurrent edits.
 - [Asset selection](docs/guides/asset-selection.md): select the assets of an ownership or a data product.
+- [Integrations and their secrets](docs/guides/integrations.md): manage a warehouse connection and rotate its secrets.
 - [Upgrading the provider](docs/guides/upgrading.md): version constraints and upgrades.
 
 ## Install
@@ -78,6 +79,7 @@ An `_EDIT` scope includes its `_READ` scope, so the table lists only the `_EDIT`
 | `quality_user` (resource) | `SCOPE_USER_EDIT` |
 | `quality_user` (data source) | `SCOPE_USER_READ` |
 | `quality_domain_member` | `SCOPE_USER_ASSIGN`, `SCOPE_USER_READ` |
+| `quality_integration` | `SCOPE_INTEGRATION_EDIT` |
 | `quality_entity` (data source) | `SCOPE_ENTITY_READ` |
 | `quality_entities` (data source) | `SCOPE_ENTITY_READ` |
 | `quality_folder` (data source) | `SCOPE_ENTITY_READ` |

@@ -227,9 +227,10 @@ The design is in the spec, § Asset selection. The acceptance tests of the new d
 6. Replace each `in_folder("...")` in the examples and docs. ResolverQL refuses a bare string in `in_folder`.
 7. The guide `templates/guides/asset-selection.md.tmpl` and its examples in `examples/guides/asset-selection/` use the attributes of steps 1 to 5. Nothing checks these examples against the schema yet. When the data sources exist, run `tofu validate` on them and fix the guide.
 
-### WP13 `quality_integration`: todo
+### WP13 `quality_integration`: done
 
-The design is in the spec, § Integrations.
+The design is in the spec, § Integrations. The acceptance test `TestAccIntegration` has not run against a
+real workspace yet. Its API client needs `SCOPE_INTEGRATION_EDIT`.
 
 1. Generator: a `write_only` list in `tfschema.yaml`. Each listed field becomes `<field>_wo` (write-only, sensitive) and `<field>_wo_version` (a number). Golden tests.
 2. `tfschema.yaml`: the resource from `IntegrationConfig`, one nested attribute for each `config` arm, the secret fields of each `*Conf` in `write_only`, the `IntegrationOutputs` arms as computed attributes.
@@ -312,6 +313,14 @@ These decisions change or add to the design spec.
 | If a table is in more than one breadcrumb, `folder_of` fails and lists them. A breadcrumb whose last folder has the role `FOLDER_ROLE_HIDDEN` does not count. | The provider does not select one. A hidden folder is not shown when browsing. The error tells the user to set `full_name`. |
 | `quality_folder.full_name` compares names exactly, case included. | A folder name is what the catalog shows. A case-insensitive match could select two folders. |
 | `quality_connection` finds an integration by `title` among all integrations, also the disabled ones. | A disabled integration keeps its assets. |
+| `tfschema.yaml` has `write_only`. Each listed field becomes `<field>_wo` (write-only, sensitive) and `<field>_wo_version`. The generated `WriteOnly()` lists the attribute paths and the proto fields. | The resource copies a secret from the configuration into the request with one generic helper, `tfproto.WriteOnly.SetString`. A write-only value is only in the configuration, not in the plan. |
+| `tfschema.yaml` has `keep_stored_below`. Each attribute below the path is Optional and Computed, with the plan modifier `common.KeepStored`. An attribute in a oneof, a write-only attribute and an attribute in a list element are not changed. | `UpdateIntegration` merges the request into the stored config: an omitted field keeps its value, and an empty string or an empty list does not clear it. A removed attribute must then show no change. |
+| `common.KeepStored` keeps the stored value, also null, if the object above the attribute is in the state. For a new object the plan stays unknown. | `UseStateForUnknown` plans a stored null for a new object, and the server fills the value. `UseNonNullStateForUnknown` plans a stored null as unknown on every plan. |
+| `optional_computed` accepts a field that only the read message has. The generated `ToProto` does not set it. | `disabled` of an integration is in `Integration` only. The resource calls `EnableIntegration` or `DisableIntegration`. |
+| `quality_integration` keeps `outputs` in the state. A plan makes them unknown only if it changes `snowflake.key_pair` or the BigQuery authentication. | The API gives `outputs` only in the response of a create, and of an update that makes new keys. A read gives none. A resource that reads an output then shows no change on each update. |
+| `common.UpdatePlanned` takes the names of other computed attributes that a write changes. It treats them as the `etag`. | The framework plans `outputs` unknown also when nothing changes. |
+| A create of an integration that fails with `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `CANCELED` or `UNKNOWN` lists the integrations. If one has the title, the error gives its id to import. | The server makes the id, so the provider never retries the create. |
+| `scripts/validate-examples.sh` runs `init` for an example that uses another provider. It installs the local build from a filesystem mirror with the version `0.0.1`. | `init` does not use `dev_overrides`, and OpenTofu ignores the version `0.0.0` in a mirror. The integrations guide uses the Snowflake and Google providers. |
 | The plan warning for an empty selection runs only if the plan creates or changes the ownership or data product. Every error of `ResolveQuery` skips it with a debug log. | A plan with no change then sends no calls. `INVALID_ARGUMENT` is the job of the `validate_only` check, and a missing scope must not stop the plan. |
 
 ## Open questions
