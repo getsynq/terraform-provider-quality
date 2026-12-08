@@ -13,13 +13,19 @@ A member of a domain: one pair of a domain and a workspace user. The create adds
 ## Example Usage
 
 ```terraform
-# Add a workspace member to a domain. The user_id is the UUID of the user.
+# Add a workspace member to a domain. The user_id is the id of the
+# quality_user data source.
+variable "finance_domain_id" {
+  type        = string
+  description = "The UUID of the domain. Copy it from the domain page in the app."
+}
+
 data "quality_user" "alice" {
   email = "alice@example.com"
 }
 
 resource "quality_domain_member" "alice_finance" {
-  domain_id = "8f0c3a52-6a1e-4c55-9d0e-2f4b1c7a9e01"
+  domain_id = var.finance_domain_id
   user_id   = data.quality_user.alice.id
 }
 ```

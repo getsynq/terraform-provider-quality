@@ -36,7 +36,7 @@ func Schema() schema.Schema {
 		Description: "An ownership assigns a set of data assets to an owner and configures the alerts routed to that owner about those assets. In the app this is the owner's \"Owned assets\". One owner can hold many ownerships; deleting the owner deletes all of its ownerships.",
 		Attributes: map[string]schema.Attribute{
 			"owner_id": schema.StringAttribute{
-				Description:   "Id of the Owner this ownership belongs to (the owner's `id`, a UUID).",
+				Description:   "The `id` of the `quality_owner` that this ownership belongs to.",
 				Required:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
@@ -229,7 +229,7 @@ func OwnershipSelectionAttributes() map[string]schema.Attribute {
 			Validators:  []validator.Object{objectvalidator.ExactlyOneOf(path.MatchRelative().AtParent().AtName("dataproduct_id"))},
 		},
 		"dataproduct_id": schema.StringAttribute{
-			Description: "All assets belonging to a single data product, referenced by its opaque id (the `id` of a `synq.dataproducts.v2.Dataproduct`, as returned by `synq.dataproducts.v2.DataproductsService`). Accepts either the bare UUID or the `entity_id` form (`dataproduct-<uuid>`) — the prefix is stripped server-side, so a product's `entity_id` from lineage can be assigned directly. The data product must exist in the workspace at write time.\n\nSet exactly one of `query`, `dataproduct_id`.",
+			Description: "All assets of one data product. Set the `id` of the `quality_data_product`. The data product must exist when the provider writes the ownership.\n\nSet exactly one of `query`, `dataproduct_id`.",
 			Optional:    true,
 		},
 	}

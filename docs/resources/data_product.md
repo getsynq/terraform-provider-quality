@@ -96,7 +96,7 @@ Optional:
 
 Optional:
 
-- `entity_id` (String) Pin a single asset by its opaque entity id (as returned by resolve / listing APIs). Never constructed by hand.
+- `entity_id` (String) The opaque entity id of one asset. Get it from the `id` of the `quality_entity` data source or from the `ids` of the `quality_entities` data source. Do not construct or change an entity id.
 
 Set exactly one of `entity_id`, `query`.
 - `query` (Attributes) Select assets by a query.
