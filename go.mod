@@ -2,6 +2,8 @@ module github.com/getsynq/terraform-provider-quality
 
 go 1.26.7
 
+toolchain go1.27.4
+
 require (
 	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20260825204119-511051f7f437.2
 	buf.build/gen/go/getsynq/api/grpc/go v1.6.2-20261208144229-21a2c6bde0bb.1
