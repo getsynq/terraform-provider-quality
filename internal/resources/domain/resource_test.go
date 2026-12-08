@@ -259,7 +259,7 @@ func TestDomainImportAdopts(t *testing.T) {
 			fake.SetLegacy(legacy)
 			fake.PutDomain(&domainsv2.Domain{
 				Id:         fixedID,
-				Name:      "Finance",
+				Name:       "Finance",
 				Definition: storedDefinition(canonical(t, query), entityA, entityB),
 			})
 			cfg := config("Finance", definition(canonical(t, query), entityA, entityB))
