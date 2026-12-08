@@ -135,7 +135,7 @@ behaviour that the provider depends on, and nothing else:
 
 The client package gets an option to use a `bufconn` dialer. Done when a test can start the provider against the fake.
 
-### WP3 Shared resource code: todo
+### WP3 Shared resource code: done
 
 Write `internal/resources/common`:
 
@@ -214,6 +214,10 @@ These decisions change or add to the design spec.
 | The `source` check does not apply to alerts. | `Alert` has no `source` field. |
 | Workspace users and domain members are in scope. | The public API can write them, and platform teams manage access in OpenTofu. |
 | An `UNIMPLEMENTED` error tells the user to upgrade the provider. | The API removes a deprecated RPC only after a provider release that no longer calls it. |
+| The `resolver_ql` semantic equality gets its client from a package-level hook that `Configure` sets. | The framework gives the equality check no provider data. OpenTofu starts one provider process for each provider configuration. |
+| If `TranslateResolverQl` fails, the equality check compares the plain texts and logs at debug level. | A plan must not fail or warn because of a lookup for a diff. |
+| The plan check makes an error of every gRPC code that § WP3 does not name. | The apply fails with the same code. |
+| A delete of an object with a `source` other than `SOURCE_SYNQ` is allowed. | The `source` check protects imports and updates only. |
 
 ## Open questions
 
