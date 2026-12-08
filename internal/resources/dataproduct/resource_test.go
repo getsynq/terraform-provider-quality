@@ -39,7 +39,7 @@ const (
 	deleteRPC = dataproductsv2grpc.DataproductsService_Delete_FullMethodName
 
 	// The query of the tests is not in the canonical form of the fake.
-	query     = `in_folder( 'finance' )`
+	query     = `in_folder( static_paths("folder-finance"),  deep=true )`
 	entityA   = "table-finance-orders"
 	entityB   = "table-finance-invoices"
 	fixedID   = "3e9c6f41-5a7d-4f8e-b1a2-cd3e4f506172"
@@ -644,7 +644,7 @@ func TestAccDataProduct(t *testing.T) {
   priority    = "PRIORITY_P2"
   definition = {
     parts = [
-      { query = { resolver_ql = "in_folder( 'tf-acc' )" } },
+      { query = { resolver_ql = "with_type(  \"table\"  )" } },
     ]
   }`
 	resource.Test(t, resource.TestCase{

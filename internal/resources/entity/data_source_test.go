@@ -21,6 +21,8 @@ import (
 const (
 	resolveMethod     = "/synq.entities.resolve.v1.IdentifierResolveService/BatchResolveIdentifiers"
 	coordinatesMethod = "/synq.entities.coordinates.v1.DatabaseCoordinatesService/BatchIdsByCoordinates"
+
+	databaseCoordinatesMethod = "/synq.entities.coordinates.v1.DatabaseCoordinatesService/BatchDatabaseCoordinates"
 )
 
 func TestMain(m *testing.M) { acctest.Main(m) }
@@ -52,6 +54,7 @@ func TestEntityDataSourceBySQLName(t *testing.T) {
 	fake, c := fakeapi.Start(t)
 	fake.PutSQLTable("analytics.finance.orders",
 		candidate(fake, "entity-orders", "snowflake-prod", platformsv1.DataPlatformType_DATA_PLATFORM_TYPE_SNOWFLAKE))
+	fake.PutEntityInfo("entity-orders", "ORDERS", entitiesv1.EntityType_ENTITY_TYPE_SNOWFLAKE_TABLE)
 
 	const name = "data.quality_entity.orders"
 	resource.UnitTest(t, resource.TestCase{
@@ -67,9 +70,17 @@ data "quality_entity" "orders" {
 				resource.TestCheckResourceAttr(name, "identity_entity_ids.#", "1"),
 				resource.TestCheckResourceAttr(name, "identity_entity_ids.0", "entity-orders"),
 				resource.TestCheckResourceAttr(name, "sql_fqn", "analytics.finance.orders"),
+				resource.TestCheckResourceAttr(name, "name", "ORDERS"),
+				resource.TestCheckResourceAttr(name, "type", "ENTITY_TYPE_SNOWFLAKE_TABLE"),
+				resource.TestCheckResourceAttr(name, "connection_id", "snowflake-prod"),
+				resource.TestCheckResourceAttr(name, "resolver_ql", `static_paths("entity-orders")`),
 			),
 		}},
 	})
+	// The SQL name gives the connection_id, so the data source does not read the coordinates.
+	if n := len(fake.Requests(databaseCoordinatesMethod)); n != 0 {
+		t.Errorf("BatchDatabaseCoordinates calls = %d, want 0", n)
+	}
 
 	coords := fake.Requests(coordinatesMethod)[0].(*coordinatesv1.BatchIdsByCoordinatesRequest)
 	if len(coords.GetSqlFqn()) != 1 || coords.GetSqlFqn()[0] != "analytics.finance.orders" {
@@ -152,6 +163,9 @@ func TestEntityDataSourceByTable(t *testing.T) {
 	fake, c := fakeapi.Start(t)
 	table := snowflakeTable("orders")
 	fake.PutEntity("snowflake-table-orders", table)
+	fake.PutEntityInfo("snowflake-table-orders", "ORDERS", entitiesv1.EntityType_ENTITY_TYPE_SNOWFLAKE_TABLE)
+	fake.PutSQLTable("analytics.finance.orders",
+		candidate(fake, "snowflake-table-orders", "snowflake-prod", platformsv1.DataPlatformType_DATA_PLATFORM_TYPE_SNOWFLAKE))
 
 	const name = "data.quality_entity.orders"
 	resource.UnitTest(t, resource.TestCase{
@@ -172,6 +186,10 @@ data "quality_entity" "orders" {
 				resource.TestCheckResourceAttr(name, "identity_entity_ids.0", "snowflake-table-orders"),
 				resource.TestCheckResourceAttr(name, "snowflake_table.table", "orders"),
 				resource.TestCheckNoResourceAttr(name, "sql_fqn"),
+				resource.TestCheckResourceAttr(name, "name", "ORDERS"),
+				resource.TestCheckResourceAttr(name, "type", "ENTITY_TYPE_SNOWFLAKE_TABLE"),
+				resource.TestCheckResourceAttr(name, "connection_id", "snowflake-prod"),
+				resource.TestCheckResourceAttr(name, "resolver_ql", `static_paths("snowflake-table-orders")`),
 			),
 		}},
 	})
@@ -320,6 +338,10 @@ data "quality_entity" "test" {
 			Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttrSet("data.quality_entity.test", "id"),
 				resource.TestCheckResourceAttrSet("data.quality_entity.test", "identity_entity_ids.0"),
+				resource.TestCheckResourceAttrSet("data.quality_entity.test", "name"),
+				resource.TestCheckResourceAttrSet("data.quality_entity.test", "type"),
+				resource.TestCheckResourceAttrSet("data.quality_entity.test", "connection_id"),
+				acctest.CheckSelectsAssets("data.quality_entity.test", "resolver_ql"),
 			),
 		}},
 	})

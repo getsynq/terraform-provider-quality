@@ -1,9 +1,14 @@
-# The entity id of a pinned table comes from a lookup.
-data "quality_entity" "orders" {
-  sql_fqn = "analytics.finance.orders"
+# The folder of the schema FINANCE, as the catalog shows it.
+data "quality_folder" "finance" {
+  full_name = ["snowflake-prod", "ANALYTICS", "FINANCE"]
 }
 
-# A data product with the assets in the folder "finance" and one pinned table.
+# The entity id of a pinned table comes from a lookup.
+data "quality_entity" "orders" {
+  sql_fqn = "analytics.reporting.orders"
+}
+
+# A data product with the assets in the schema FINANCE and one pinned table.
 # An asset is a member if it matches one part.
 resource "quality_data_product" "finance" {
   title       = "Finance reporting"
@@ -12,7 +17,7 @@ resource "quality_data_product" "finance" {
   priority    = "PRIORITY_P1"
   definition = {
     parts = [
-      { query = { resolver_ql = "in_folder(\"finance\")" } },
+      { query = { resolver_ql = data.quality_folder.finance.resolver_ql } },
       { entity_id = data.quality_entity.orders.id },
     ]
   }

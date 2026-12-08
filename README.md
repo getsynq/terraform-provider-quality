@@ -76,10 +76,15 @@ The API client must have the scopes of each resource and data source that the co
 | `quality_user` (resource) | `SCOPE_USER_READ`, `SCOPE_USER_EDIT` |
 | `quality_user` (data source) | `SCOPE_USER_READ` |
 | `quality_domain_member` | `SCOPE_USER_READ`, `SCOPE_USER_ASSIGN` |
+| `quality_data_product` | `SCOPE_DATAPRODUCT_READ`, `SCOPE_DATAPRODUCT_EDIT`, `SCOPE_ENTITY_READ` |
 | `quality_entity` (data source) | `SCOPE_ENTITY_READ` |
+| `quality_entities` (data source) | `SCOPE_ENTITY_READ` |
+| `quality_folder` (data source) | `SCOPE_ENTITY_READ` |
+| `quality_connection` (data source) | `SCOPE_INTEGRATION_READ` |
 
-`quality_ownership` needs `SCOPE_ENTITY_READ` because the provider compares two `resolver_ql` texts
-through the API.
+`quality_ownership` and `quality_data_product` need `SCOPE_ENTITY_READ` because the provider compares
+two `resolver_ql` texts through the API. The plan also sends each `resolver_ql` to the API and shows a
+warning if it selects no asset. Without `SCOPE_ENTITY_READ`, the plan does not do this check.
 
 ## Development
 
@@ -99,8 +104,10 @@ environment variables:
 
 - `QUALITY_CLIENT_ID` and `QUALITY_CLIENT_SECRET` of an API client of a test workspace.
 - `QUALITY_REGION` or `QUALITY_API_ENDPOINT`.
-- `QUALITY_TEST_USER_EMAIL`, `QUALITY_TEST_SQL_FQN` and `QUALITY_TEST_DOMAIN_ID`. If one of them is
-  not set, the tests that need it are skipped.
+- `QUALITY_TEST_USER_EMAIL`, `QUALITY_TEST_SQL_FQN`, `QUALITY_TEST_DOMAIN_ID`,
+  `QUALITY_TEST_FOLDER_FULL_NAME` and `QUALITY_TEST_CONNECTION_TITLE`. If one of them is not set, the
+  tests that need it are skipped. `QUALITY_TEST_FOLDER_FULL_NAME` is a JSON list of folder names, for
+  example `["snowflake-prod", "ANALYTICS", "FINANCE"]`. The folder and the integration must have assets.
 
 To use a local build in OpenTofu, add a `dev_overrides` block to the CLI configuration:
 

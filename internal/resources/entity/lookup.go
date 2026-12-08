@@ -54,8 +54,11 @@ func selectorAttributes() map[string]schema.Attribute {
 		},
 		connectionIDAttr: schema.StringAttribute{
 			Optional: true,
+			Computed: true,
 			Description: "The id of the integration of the table. Set it only with `sql_fqn`, " +
-				"if tables of more than one integration have the same name.",
+				"if tables of more than one integration have the same name. " +
+				"If the configuration does not set it, the data source gives the id of the integration of the asset. " +
+				"It is null if the asset is not a table or a view.",
 		},
 		platformAttr: schema.StringAttribute{
 			Optional: true,
@@ -193,64 +196,33 @@ func selectorFromValues(values map[string]attr.Value, base path.Path) (sel selec
 type resolved struct {
 	entityID   string
 	identities []string
+	// connectionID is the connection_id of the table that a SQL name found.
+	// It is "" for an identifier arm.
+	connectionID string
 }
 
 // resolveSelectors finds the asset of each selector. It sends at most one
 // BatchIdsByCoordinates and one BatchResolveIdentifiers. Each error names the
 // attribute of its selector.
 func resolveSelectors(ctx context.Context, c *client.Client, sels []selector) ([]resolved, diag.Diagnostics) {
-	var diags diag.Diagnostics
 	ids := make([]*entitiesv1.Identifier, len(sels))
+	connections := make([]string, len(sels))
 	for i, s := range sels {
 		ids[i] = s.id
 	}
 
 	// A SQL name gives an entity id. The synq_path arm carries it into the
 	// resolve call, which checks that the asset exists and gives its identity group.
-	var fqns []string
-	for _, s := range sels {
-		if s.id == nil && !slices.Contains(fqns, s.fqn) {
-			fqns = append(fqns, s.fqn)
-		}
+	tables, diags := findTables(ctx, c, sels)
+	if diags.HasError() {
+		return nil, diags
 	}
-	if len(fqns) > 0 {
-		out, err := c.Coordinates().BatchIdsByCoordinates(ctx, &coordinatesv1.BatchIdsByCoordinatesRequest{SqlFqn: fqns})
-		if err != nil {
-			return nil, common.Diagnose("find the tables by sql_fqn", err, func(field string) (path.Path, bool) {
-				i, ok := fieldIndex(field, "sql_fqn")
-				if !ok || i >= len(fqns) {
-					return path.Empty(), false
-				}
-				for _, s := range sels {
-					if s.id == nil && s.fqn == fqns[i] {
-						return s.attr, true
-					}
-				}
-				return path.Empty(), false
-			})
-		}
-		candidates := map[string][]*coordinatesv1.DatabaseCoordinates{}
-		for i, m := range out.GetMatchedCoordinates() {
-			key := m.GetSqlFqn()
-			if key == "" && i < len(fqns) {
-				key = fqns[i]
-			}
-			candidates[key] = append(candidates[key], m.GetCandidates()...)
-		}
-		for i, s := range sels {
-			if s.id != nil {
-				continue
-			}
-			entityID, d := pickCandidate(s, candidates[s.fqn])
-			diags.Append(d...)
-			if entityID != "" {
-				ids[i] = &entitiesv1.Identifier{Id: &entitiesv1.Identifier_SynqPath{
-					SynqPath: &entitiesv1.SynqPathIdentifier{Path: entityID},
-				}}
-			}
-		}
-		if diags.HasError() {
-			return nil, diags
+	for i, t := range tables {
+		if t != nil {
+			connections[i] = t.GetConnectionId()
+			ids[i] = &entitiesv1.Identifier{Id: &entitiesv1.Identifier_SynqPath{
+				SynqPath: &entitiesv1.SynqPathIdentifier{Path: candidateEntityID(t)},
+			}}
 		}
 	}
 
@@ -297,7 +269,7 @@ func resolveSelectors(ctx context.Context, c *client.Client, sels []selector) ([
 				identities = append(identities, e)
 			}
 		}
-		result[i] = resolved{entityID: entityID, identities: identities}
+		result[i] = resolved{entityID: entityID, identities: identities, connectionID: connections[i]}
 	}
 	if diags.HasError() {
 		return nil, diags
@@ -305,16 +277,71 @@ func resolveSelectors(ctx context.Context, c *client.Client, sels []selector) ([
 	return result, diags
 }
 
+// findTables finds the table of each selector with a SQL name, in one
+// BatchIdsByCoordinates call. The result has the index of sels. It is nil for
+// a selector with an identifier arm. Each error names the attribute of its
+// selector, and the read fails if a SQL name gives no table or more than one.
+func findTables(ctx context.Context, c *client.Client, sels []selector) ([]*coordinatesv1.DatabaseCoordinates, diag.Diagnostics) {
+	var diags diag.Diagnostics
+	tables := make([]*coordinatesv1.DatabaseCoordinates, len(sels))
+	var fqns []string
+	for _, s := range sels {
+		if s.id == nil && !slices.Contains(fqns, s.fqn) {
+			fqns = append(fqns, s.fqn)
+		}
+	}
+	if len(fqns) == 0 {
+		return tables, diags
+	}
+	out, err := c.Coordinates().BatchIdsByCoordinates(ctx, &coordinatesv1.BatchIdsByCoordinatesRequest{SqlFqn: fqns})
+	if err != nil {
+		return nil, common.Diagnose("find the tables by sql_fqn", err, func(field string) (path.Path, bool) {
+			i, ok := fieldIndex(field, "sql_fqn")
+			if !ok || i >= len(fqns) {
+				return path.Empty(), false
+			}
+			for _, s := range sels {
+				if s.id == nil && s.fqn == fqns[i] {
+					return s.attr, true
+				}
+			}
+			return path.Empty(), false
+		})
+	}
+	candidates := map[string][]*coordinatesv1.DatabaseCoordinates{}
+	for i, m := range out.GetMatchedCoordinates() {
+		key := m.GetSqlFqn()
+		if key == "" && i < len(fqns) {
+			key = fqns[i]
+		}
+		candidates[key] = append(candidates[key], m.GetCandidates()...)
+	}
+	for i, s := range sels {
+		if s.id != nil {
+			continue
+		}
+		cand, d := pickCandidate(s, candidates[s.fqn])
+		diags.Append(d...)
+		if !d.HasError() {
+			tables[i] = cand
+		}
+	}
+	if diags.HasError() {
+		return nil, diags
+	}
+	return tables, diags
+}
+
 // pickCandidate selects the table of a SQL name. connection_id and
-// data_platform_type narrow the candidates. It returns the entity id of the
-// selected table, or an error.
-func pickCandidate(s selector, candidates []*coordinatesv1.DatabaseCoordinates) (string, diag.Diagnostics) {
+// data_platform_type narrow the candidates. It returns the selected table,
+// or an error.
+func pickCandidate(s selector, candidates []*coordinatesv1.DatabaseCoordinates) (*coordinatesv1.DatabaseCoordinates, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	if len(candidates) == 0 {
 		diags.AddAttributeError(s.attr, "Asset not found",
 			fmt.Sprintf("The Coalesce Quality workspace has no table or view with the SQL name %q. "+
 				"Check the name, or wait until the integration of the table ingests it.", s.fqn))
-		return "", diags
+		return nil, diags
 	}
 	var matches []*coordinatesv1.DatabaseCoordinates
 	for _, c := range candidates {
@@ -327,12 +354,11 @@ func pickCandidate(s selector, candidates []*coordinatesv1.DatabaseCoordinates) 
 		matches = append(matches, c)
 	}
 	if len(matches) == 1 {
-		id := candidateEntityID(matches[0])
-		if id == "" {
+		if candidateEntityID(matches[0]) == "" {
 			diags.AddAttributeError(s.attr, "No entity id",
 				fmt.Sprintf("The Coalesce Quality API returned no entity id for the table %q. Report this bug.", s.fqn))
 		}
-		return id, diags
+		return matches[0], diags
 	}
 	list := make([]string, len(candidates))
 	for i, c := range candidates {
@@ -343,12 +369,12 @@ func pickCandidate(s selector, candidates []*coordinatesv1.DatabaseCoordinates) 
 		diags.AddAttributeError(s.attr, "Asset not found",
 			fmt.Sprintf("No table with the SQL name %q has the connection_id and data_platform_type of the configuration. "+
 				"These tables have the name:\n%s", s.fqn, strings.Join(list, "\n")))
-		return "", diags
+		return nil, diags
 	}
 	diags.AddAttributeError(s.attr, "More than one table has the SQL name",
 		fmt.Sprintf("Tables of more than one integration have the SQL name %q. "+
 			"Set `connection_id` or `data_platform_type` to select one of them:\n%s", s.fqn, strings.Join(list, "\n")))
-	return "", diags
+	return nil, diags
 }
 
 // candidateEntityID returns the entity id of a table that BatchIdsByCoordinates

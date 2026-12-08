@@ -174,6 +174,25 @@ func selection(ctx context.Context, m gen.Model) *gen.OwnershipSelectionModel {
 	return &sel
 }
 
+// selections returns the known resolver_ql of the selection of m.
+func selections(ctx context.Context, m gen.Model) []common.Selection {
+	sel := selection(ctx, m)
+	if sel == nil || sel.Query.IsNull() || sel.Query.IsUnknown() {
+		return nil
+	}
+	var q gen.OwnershipQueryModel
+	if diags := sel.Query.As(ctx, &q, basetypes.ObjectAsOptions{}); diags.HasError() {
+		return nil
+	}
+	if q.ResolverQl.IsNull() || q.ResolverQl.IsUnknown() {
+		return nil
+	}
+	return []common.Selection{{
+		Path: path.Root("selection").AtName("query").AtName("resolver_ql"),
+		Text: q.ResolverQl.ValueString(),
+	}}
+}
+
 // priorDataproductID returns the known dataproduct_id of the selection of m, or "".
 func priorDataproductID(ctx context.Context, m gen.Model) string {
 	sel := selection(ctx, m)
@@ -260,6 +279,7 @@ func (r *ownershipResource) ModifyPlan(ctx context.Context, req resource.ModifyP
 			},
 		})
 	}
+	resp.Diagnostics.Append(common.WarnEmptySelections(ctx, r.client, selections(ctx, plan))...)
 	resp.Diagnostics.Append(common.CheckPlan(ctx, common.PlanCheck{
 		RPC:               ownersv1grpc.OwnersService_UpsertOwnership_FullMethodName,
 		HasValidateOnly:   true,

@@ -28,12 +28,16 @@ resource "quality_owner" "finance" {
   ]
 }
 
+data "quality_folder" "finance" {
+  full_name = ["snowflake-prod", "ANALYTICS", "FINANCE"]
+}
+
 resource "quality_ownership" "finance_marts" {
   owner_id = quality_owner.finance.id
   selection = {
     query = {
       name        = "Finance marts"
-      resolver_ql = "in_folder(\"finance\")"
+      resolver_ql = data.quality_folder.finance.resolver_ql
     }
   }
 }
@@ -49,7 +53,10 @@ The attribute nesting follows the proto messages (`OwnershipSelection.query`). `
 | `quality_owner` | resource | `synq.owners.v1.OwnersService`: `UpsertOwner`, `BatchGetOwners`, `DeleteOwner` | 0.1 |
 | `quality_ownership` | resource | `synq.owners.v1.OwnersService`: `UpsertOwnership`, `BatchGetOwnerships`, `DeleteOwnership` | 0.1 |
 | `quality_user` | data source | `synq.users.v1.UsersService`: `GetByEmail` | 0.1 |
-| `quality_entity` | data source | `synq.entities.resolve.v1.IdentifierResolveService`: `BatchResolveIdentifiers`, `synq.entities.coordinates.v1.DatabaseCoordinatesService`: `BatchIdsByCoordinates` | 0.1 |
+| `quality_entity` | data source | `synq.entities.resolve.v1.IdentifierResolveService`: `BatchResolveIdentifiers`, `synq.entities.coordinates.v1.DatabaseCoordinatesService`: `BatchIdsByCoordinates`, `BatchDatabaseCoordinates`, `synq.entities.entities.v1.EntitiesService`: `BatchGetEntities` | 0.1 |
+| `quality_entities` | data source | `synq.entities.coordinates.v1.DatabaseCoordinatesService`: `BatchIdsByCoordinates`, `synq.entities.resolve.v1.IdentifierResolveService`: `BatchResolveIdentifiers` | 0.1 |
+| `quality_folder` | data source | `synq.entities.folders.v1.FoldersService`: `Browse`, `GetFolderOf` | 0.1 |
+| `quality_connection` | data source | `synq.integrations.v1.IntegrationsService`: `ListIntegrations` | 0.1 |
 | `quality_data_product` | resource | `synq.dataproducts.v2.DataproductsService`: `Upsert`, `BatchGet`, `Delete` | 0.2 |
 | `quality_domain` | resource | `synq.domains.v2.DomainsService`: `Upsert`, `BatchGet`, `Delete` | 0.2 |
 | `quality_alert` | resource | `synq.alerts.services.v2.AlertsService`: `Upsert`, `BatchGet`, `Delete` | 0.3 |
@@ -167,7 +174,7 @@ The CRUD, import and plan code of the two resources, with the tests of `AGENTS.m
 The CI, acceptance and release workflows, Dependabot, README, CONTRIBUTING and SECURITY are done. They have not run, as the repository has no GitHub remote yet. Before the first release:
 
 - Create the repository secrets `GPG_PRIVATE_KEY` and `PASSPHRASE`.
-- Create the environment `acceptance` with the secrets `QUALITY_CLIENT_ID` and `QUALITY_CLIENT_SECRET`, and the vars `QUALITY_REGION` or `QUALITY_API_ENDPOINT`, `QUALITY_TEST_USER_EMAIL`, `QUALITY_TEST_SQL_FQN` and `QUALITY_TEST_DOMAIN_ID`.
+- Create the environment `acceptance` with the secrets `QUALITY_CLIENT_ID` and `QUALITY_CLIENT_SECRET`, and the vars `QUALITY_REGION` or `QUALITY_API_ENDPOINT`, `QUALITY_TEST_USER_EMAIL`, `QUALITY_TEST_SQL_FQN`, `QUALITY_TEST_DOMAIN_ID`, `QUALITY_TEST_FOLDER_FULL_NAME` and `QUALITY_TEST_CONNECTION_TITLE`.
 - Turn on private vulnerability reporting.
 - Wait until the server change of A1 and A3 runs in every region.
 
@@ -207,9 +214,9 @@ The steps:
 - One resource for each pair of domain and user. Check that the read can find one pair without a full list.
 - The API has no read of one pair. Each read sends `ListDomainMembers` for the domain and scans the full list. If a large domain makes plans slow, read with `ListUserDomains`, or keep the list of each domain for one plan.
 
-### WP12 Asset selection: todo
+### WP12 Asset selection: done
 
-The design is in the spec, § Asset selection. It waits for review.
+The design is in the spec, § Asset selection. The acceptance tests of the new data sources have not run against a real workspace yet.
 
 1. `quality_entity`: add `resolver_ql` and the outputs `name`, `type`, `connection_id`.
 2. `quality_entities`: `sql_fqns` in one call, outputs `ids` (a set) and `resolver_ql`. Start from the branch `wip-quality-entities`, and remove its `search` mode.
@@ -279,6 +286,18 @@ These decisions change or add to the design spec.
 | A delete of a data product is a soft delete, with no `purge`. | The app can restore it. |
 | The fake API refuses a write with no `config_namespace` to an object that has one. | The public API sets the via `api`, so the server gives it the full write rules. |
 | A delete of an object with a `source` other than `SOURCE_SYNQ` is allowed. | The `source` check protects imports and updates only. |
+| Each lookup data source gives `resolver_ql`. A user selects assets with that text and never writes an opaque id. | The provider never builds or parses an id. The text is the only part that the provider writes, in the canonical form of the server. |
+| The `resolver_ql` of an asset list is `static_paths("<id>")`, or `static_paths(paths=["<id1>", "<id2>"])` with the ids in sort order. A folder is `in_folder(static_paths("<folder id>"), deep=true)`, an integration `with_integration_ids("<id>")`. A string literal is a Go string literal (`strconv.Quote`). | This is the canonical form that the server renders. `static_paths` takes one positional string or a list: a second positional string is an error. |
+| `quality_entities` takes only `sql_fqns`, with one `connection_id` and `data_platform_type` for all names. It has no `search` and no ResolverQL mode. | A lookup gives a fixed set. A search or a query result changes when assets change, and every plan then shows a change. |
+| If a name of `quality_entities` gives no table or more than one, the read fails with one error for each name. | The rule of a singular lookup applies to each name. The user sees all the problems in one plan. |
+| `quality_entity` reads `name` and `type` with `BatchGetEntities`. A SQL name gives `connection_id` from its table. An identifier arm reads it with `BatchDatabaseCoordinates`. A value that the API does not give is null. | Two extra calls at most. `Entity` has no connection id. |
+| `quality_entity.connection_id` is Optional and Computed. | It narrows a SQL name lookup, and it is an output for the other lookups. |
+| `quality_folder.folder_of.up` is a number of levels above the table, default 1. It is not a `level = "schema"` name. | The public `EntityType` has no schema or database types, so a folder of a warehouse reports `ENTITY_TYPE_UNSPECIFIED`. A count of breadcrumb levels does not depend on a type. |
+| `quality_folder` sends `collapse_single_child_folders = false` to `Browse` and `GetFolderOf`. | Every level then has its own name in `full_name`, and `up` counts real levels. |
+| If a table is in more than one breadcrumb, `folder_of` fails and lists them. A breadcrumb whose last folder has the role `FOLDER_ROLE_HIDDEN` does not count. | The provider does not select one. A hidden folder is not shown when browsing. The error tells the user to set `full_name`. |
+| `quality_folder.full_name` compares names exactly, case included. | A folder name is what the catalog shows. A case-insensitive match could select two folders. |
+| `quality_connection` finds an integration by `title` among all integrations, also the disabled ones. | A disabled integration keeps its assets. |
+| The plan warning for an empty selection runs only if the plan creates or changes the ownership or data product. Every error of `ResolveQuery` skips it with a debug log. | A plan with no change then sends no calls. `INVALID_ARGUMENT` is the job of the `validate_only` check, and a missing scope must not stop the plan. |
 
 ## Open questions
 

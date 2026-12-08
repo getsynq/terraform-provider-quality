@@ -13,6 +13,7 @@ import (
 
 	"github.com/getsynq/terraform-provider-quality/internal/client"
 	"github.com/getsynq/terraform-provider-quality/internal/resources/common"
+	"github.com/getsynq/terraform-provider-quality/internal/resources/connection"
 	"github.com/getsynq/terraform-provider-quality/internal/resources/dataproduct"
 	"github.com/getsynq/terraform-provider-quality/internal/resources/domainmember"
 	"github.com/getsynq/terraform-provider-quality/internal/resources/entity"
@@ -139,7 +140,10 @@ func (p *qualityProvider) Resources(context.Context) []func() resource.Resource 
 
 func (p *qualityProvider) DataSources(context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
+		connection.NewDataSource,
 		entity.NewDataSource,
+		entity.NewEntitiesDataSource,
+		entity.NewFolderDataSource,
 		user.NewDataSource,
 	}
 }
