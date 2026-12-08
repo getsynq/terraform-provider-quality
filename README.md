@@ -31,7 +31,8 @@ provider "quality" {
 ## Authentication
 
 The provider uses the client credentials of a Coalesce Quality API client. Create an API client in
-the Coalesce Quality app, and give it the scopes in the Scopes section. Then set these environment variables:
+the Coalesce Quality app, and give it the scopes in the Scopes section. The
+[API documentation](https://docs.synq.io/api-reference/getting-started) tells how to create an API client. Then set these environment variables:
 
 ```sh
 export QUALITY_CLIENT_ID=...

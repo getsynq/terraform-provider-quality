@@ -162,7 +162,16 @@ The CRUD, import and plan code of the two resources, with the tests of `AGENTS.m
 - `quality_user`: by `email`. If the response has no user, fail with an error that names the email.
 - `quality_entity`: by `path`, or by database coordinates. Send `check_existence = true`. If the asset does not exist, fail.
 
-### WP6 Release 0.1: blocked (A1, A3)
+### WP6 Release 0.1: in progress
+
+The CI, acceptance and release workflows, Dependabot, README, CONTRIBUTING and SECURITY are done. They have not run, as the repository has no GitHub remote yet. Before the first release:
+
+- Create the repository secrets `GPG_PRIVATE_KEY` and `PASSPHRASE`.
+- Create the environment `acceptance` with the secrets `QUALITY_CLIENT_ID` and `QUALITY_CLIENT_SECRET`, and the vars `QUALITY_REGION` or `QUALITY_API_ENDPOINT`, `QUALITY_TEST_USER_EMAIL`, `QUALITY_TEST_ENTITY_PATH` and `QUALITY_TEST_DOMAIN_ID`.
+- Turn on private vulnerability reporting.
+- Wait until the server change of A1 and A3 runs in every region.
+
+The steps:
 
 1. GitHub Actions: build, vet, unit tests, `make generate` with no diff, the pin check. Acceptance tests on a schedule against a test workspace.
 2. Release workflow on a `v*` tag: GoReleaser, signed `SHA256SUMS`. The GPG key and its fingerprint are repository secrets.
@@ -240,6 +249,8 @@ These decisions change or add to the design spec.
 | An ownership keeps the entity form of an id (`owner-<uuid>`) in the state if the bare id is the same. | Otherwise a configuration with that form replaces the ownership on every plan. |
 | An update or delete reads the object again for the guard, and sends the `etag` of the state. | The guard needs the stored namespace. The `etag` of the state detects a change since the last plan. |
 | `tfschema.yaml` has `custom_type`. `selection.query.resolver_ql` uses the `resolverql` type. | Its semantic equality compares the rendered texts. |
+| CI runs the unit tests with OpenTofu and with Terraform. The acceptance tests run with OpenTofu only, every day. | The unit tests check both binaries. One binary is enough for the real API. |
+| Dependabot does not update `buf.build/gen/go/getsynq/api/*`. | The pin changes together with `buf.gen.yaml`. |
 | The fake API refuses a write with no `config_namespace` to an object that has one. | The public API sets the via `api`, so the server gives it the full write rules. |
 | A delete of an object with a `source` other than `SOURCE_SYNQ` is allowed. | The `source` check protects imports and updates only. |
 
