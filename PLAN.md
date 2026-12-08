@@ -191,9 +191,10 @@ The CRUD, import and plan code of the two resources, with the tests of `AGENTS.m
 - The API refuses a change of the caller's own roles. Show that error as it is.
 - A user that the call adds has the status `USER_STATUS_SETUP_PENDING` for some minutes. The read does not wait for it.
 
-### WP11 `quality_domain_member`: todo
+### WP11 `quality_domain_member`: done
 
 - One resource for each pair of domain and user. Check that the read can find one pair without a full list.
+- The API has no read of one pair. Each read sends `ListDomainMembers` for the domain and scans the full list. If a large domain makes plans slow, read with `ListUserDomains`, or keep the list of each domain for one plan.
 
 ## Decisions
 
@@ -228,6 +229,9 @@ These decisions change or add to the design spec.
 | An optional field with no presence is Optional and Computed, with the zero value as the default. | This is the proto3 zero value, not an API rule. The plan after an import converges. |
 | A required oneof has `ExactlyOneOf` on its first arm only. Another oneof has `ConflictsWith` on each arm. | Each error shows once. |
 | `selection.query.public_query` is excluded. | `Query` contains itself. |
+| `quality_domain_member` has `domain_id` and `user_id`, both force a replace. The `id` is `<domain_id>/<user_id>`. | The member RPCs take user ids and have no roles. |
+| A create of a `quality_domain_member` for a user who is a member already fails and tells the user to import it. | Otherwise a destroy removes a membership that OpenTofu did not add. |
+| `quality_domain_member` leaves out `is_default`. | A person changes it in the app. |
 | The fake API refuses a write with no `config_namespace` to an object that has one. | The public API sets the via `api`, so the server gives it the full write rules. |
 | A delete of an object with a `source` other than `SOURCE_SYNQ` is allowed. | The `source` check protects imports and updates only. |
 
