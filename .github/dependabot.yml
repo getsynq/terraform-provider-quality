@@ -1,0 +1,18 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # The Go SDK and buf.gen.yaml must pin the same commit of the public
+      # protos. Update them together by hand. scripts/check-api-pin.sh checks it.
+      - dependency-name: buf.build/gen/go/getsynq/api/*
+    groups:
+      terraform-plugin:
+        patterns:
+          - github.com/hashicorp/terraform-plugin-*
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
