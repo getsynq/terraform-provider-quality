@@ -180,6 +180,8 @@ The CRUD, import and plan code of the two resources, with the tests of `AGENTS.m
 ### WP9 `quality_alert`: blocked (A5)
 
 - The `id` is the `fqn`. A change of `fqn` or of the alert kind forces a replace.
+- A create reads the `fqn` first. If an alert with that `fqn` exists, fail and tell the user to import it. Otherwise the write adopts an alert of the app by accident.
+- `take_over_from` exists on a resource only after its server change ships. A server that does not know `expected_config_namespace` ignores it.
 - `is_disabled` is Optional and Computed.
 - A delete that returns `NOT_FOUND` succeeds.
 
