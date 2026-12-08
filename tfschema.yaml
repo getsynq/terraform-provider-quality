@@ -1,0 +1,68 @@
+# The resources that the generator writes into internal/generated/<package>/.
+# Each path is a dotted list of attribute names from the top of the resource.
+# A list or a map adds no path element. The generator fails on a path that does
+# not exist. See cmd/protoc-gen-quality-tfschema/config.go for each key.
+#
+# Request-control fields (actor, expected_config_namespace, config_origin,
+# validate_only) are not attributes: the provider sets them itself.
+
+resources:
+  - name: quality_owner
+    upsert: synq.owners.v1.UpsertOwnerRequest
+    read: synq.owners.v1.Owner
+    exclude:
+      - actor
+      - expected_config_namespace
+      - config_origin
+      - validate_only
+      # The provider refuses an owner with a source other than SOURCE_SYNQ.
+      - source
+      - created_by
+      - updated_by
+      - created_at
+      - deleted_at
+    computed:
+      - id
+      - etag
+      - entity_id
+      - config_namespace
+    use_state_for_unknown:
+      - id
+      - entity_id
+    required:
+      # The API requires it only on create.
+      - title
+    flatten:
+      # ContactList gives the contacts presence on a partial update. The
+      # provider always sends the full list.
+      - contacts
+
+  - name: quality_ownership
+    upsert: synq.owners.v1.UpsertOwnershipRequest
+    read: synq.owners.v1.Ownership
+    exclude:
+      - actor
+      - validate_only
+      - created_by
+      - updated_by
+      - created_at
+      - deleted_at
+      # A cycle: Query contains Query. A selection as code uses resolver_ql.
+      - selection.query.public_query
+    computed:
+      - id
+      - etag
+      - config_namespace
+    use_state_for_unknown:
+      - id
+    force_replace:
+      - owner_id
+    optional_computed:
+      - alert
+      - alert.severities
+      - alert.notify_upstream
+      - alert.ongoing
+      - alert.allow_sql_test_audit_link
+      - alert.is_disabled
+    read_from:
+      selection.query.resolver_ql: rendered_resolver_ql
