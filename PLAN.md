@@ -71,13 +71,13 @@ saved views and context entries.
 
 The provider needs these API changes. The work packages name the change that blocks them.
 
-| Id | Change | Blocks | Tracked in |
-|---|---|---|---|
-| A1 | `config_namespace`, `expected_config_namespace` and `validate_only` on owners and data products | WP4 refusal, WP7, release 0.1 | internal issue |
-| A2 | `validate_only` on `UpsertOwnershipRequest` | WP4 plan check | internal issue |
-| A3 | Ownership writes checked against the owner's config namespace | WP4 refusal of ownerships, release 0.1 | internal issue |
-| A4 | `config_namespace`, `expected_config_namespace` and `validate_only` on domains | WP8 | internal issue |
-| A5 | Alert adoption of an alert with no namespace, `expected_config_namespace`, `validate_only` | WP9 | internal issue |
+| Id | Change | Blocks |
+|---|---|---|
+| A1 | `config_namespace`, `expected_config_namespace` and `validate_only` on owners and data products | WP4 refusal, WP7, release 0.1 |
+| A2 | `validate_only` on `UpsertOwnershipRequest` | WP4 plan check |
+| A3 | Ownership writes checked against the owner's config namespace | WP4 refusal of ownerships, release 0.1 |
+| A4 | `config_namespace`, `expected_config_namespace` and `validate_only` on domains | WP8 |
+| A5 | Alert adoption of an alert with no namespace, `expected_config_namespace`, `validate_only` | WP9 |
 
 A1, A2, A3, A4 and A5 are merged on the server. Release 0.1 still waits until that change runs in every region. What the provider must know from it:
 
