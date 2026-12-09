@@ -23,7 +23,7 @@ func TestCheckOwnership(t *testing.T) {
 		{"managed update", OpUpdate, Namespace, SourceDefault, nil},
 		{"managed delete", OpDelete, Namespace, "", nil},
 		{"no source field", OpUpdate, Namespace, "", nil},
-		{"other namespace import", OpImport, "synqcli", SourceDefault, []string{`"synqcli"`, "import", "Then import it again"}},
+		{"other namespace import", OpImport, "synqcli", SourceDefault, []string{`"synqcli"`, "import", "create a new object with OpenTofu"}},
 		{"other namespace update", OpUpdate, "synqcli", SourceDefault, []string{`"synqcli"`, "tofu state rm"}},
 		{"other namespace delete", OpDelete, "synqcli", SourceDefault, []string{`"synqcli"`, "delete", "Nothing is deleted"}},
 		{"integration import", OpImport, "", "SOURCE_DATAHUB", []string{"SOURCE_DATAHUB", "integration"}},

@@ -44,9 +44,9 @@ func CheckOwnership(op Operation, kind, id, namespace, source string) diag.Diagn
 			"so the provider does not %s it.\n\n", kind, id, namespace, op)
 		switch op {
 		case OpImport:
-			detail += fmt.Sprintf("To manage it with OpenTofu, first remove it from the tool that uses the "+
-				"config namespace %q, so that its config namespace is empty. Then import it again. "+
-				"Or remove the import and the resource from the configuration.", namespace)
+			detail += fmt.Sprintf("The provider cannot take an object over from another tool. To manage it "+
+				"with OpenTofu, create a new object with OpenTofu and delete this one with the tool that uses "+
+				"the config namespace %q. Or remove the import block and the resource from the configuration.", namespace)
 		default:
 			detail += fmt.Sprintf("The tool that uses the config namespace %q took the object after the provider "+
 				"managed it. Decide which tool manages it. To stop managing it with OpenTofu, "+
@@ -100,8 +100,8 @@ func WithNamespacePlan(s schema.Schema) schema.Schema {
 		panic("the schema has no config_namespace string attribute")
 	}
 	a.PlanModifiers = append(append([]planmodifier.String(nil), a.PlanModifiers...), NamespacePlanModifier())
-	a.Description += "\n\nThe provider always writes `" + Namespace + "`. After the import of an object " +
-		"with no config namespace, the plan shows this change once."
+	a.Description += "\n\nThe provider always writes `" + Namespace + "`. If you import an object that has " +
+		"no config namespace, the next plan shows one update that sets it."
 	s.Attributes["config_namespace"] = a
 	return s
 }
