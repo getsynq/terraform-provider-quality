@@ -138,6 +138,8 @@ of an attribute disagree. That is a bug in the provider. Each resource has a tes
 - Retry only reads. Never retry a write that sent an `etag`.
 - Every resource has: a unit test of each CRUD path against `internal/fakeapi`, an import test, a "no change after apply" test, and an acceptance test.
 - Acceptance tests run only with `TF_ACC=1`. Their objects have the prefix `tf-acc-` and a random suffix, and the test deletes them.
+- An acceptance test creates the objects that it needs with the provider. Add a `QUALITY_TEST_*` variable only for what the provider cannot create, such as assets and users, because every test environment must seed each variable.
+- If the real server behaves differently from `internal/fakeapi`, change the fake to do the same first, and add a unit test that fails. Then fix the provider. An acceptance test alone does not run in `make test`.
 
 ## Writing
 
