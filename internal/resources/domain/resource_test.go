@@ -393,7 +393,7 @@ func TestDomainRefusesOtherNamespace(t *testing.T) {
 				ExpectError: regexp.MustCompile(`(?s)Cannot update the domain: another tool manages it.*tofu state rm`),
 			},
 			{
-				Config:      config("Finance", ""),
+				Config: config("Finance", ""),
 				// OpenTofu plans the configuration before a destroy, so the guard of
 				// the update can stop it first. Both errors say what to do.
 				Destroy:     true,

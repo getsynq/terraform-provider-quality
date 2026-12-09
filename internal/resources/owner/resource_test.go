@@ -285,7 +285,7 @@ func TestOwnerRefusesOtherNamespace(t *testing.T) {
 				ExpectError: regexp.MustCompile(`(?s)Cannot update the owner: another tool manages it.*tofu state rm`),
 			},
 			{
-				Config:      config("Finance", "#finance-data"),
+				Config: config("Finance", "#finance-data"),
 				// OpenTofu plans the configuration before a destroy, so the guard of
 				// the update can stop it first. Both errors say what to do.
 				Destroy:     true,

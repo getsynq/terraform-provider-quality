@@ -381,7 +381,7 @@ func TestAlertTakenByOtherTool(t *testing.T) {
 				ExpectError: regexp.MustCompile(`Cannot update the alert: another tool manages it`),
 			},
 			{
-				Config:      incidentAlert("Incidents"),
+				Config: incidentAlert("Incidents"),
 				// OpenTofu plans the configuration before a destroy, so the guard of
 				// the update can stop it first. Both errors say what to do.
 				Destroy:     true,
