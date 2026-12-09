@@ -109,10 +109,9 @@ environment variables:
 
 - `QUALITY_CLIENT_ID` and `QUALITY_CLIENT_SECRET` of an API client of a test workspace.
 - `QUALITY_REGION` or `QUALITY_API_ENDPOINT`.
-- `QUALITY_TEST_USER_EMAIL`, `QUALITY_TEST_SQL_FQN`, `QUALITY_TEST_DOMAIN_ID`,
-  `QUALITY_TEST_FOLDER_FULL_NAME` and `QUALITY_TEST_CONNECTION_TITLE`. If one of them is not set, the
-  tests that need it are skipped. `QUALITY_TEST_FOLDER_FULL_NAME` is a JSON list of folder names, for
-  example `["snowflake-prod", "ANALYTICS", "FINANCE"]`. The folder and the integration must have assets.
+- `QUALITY_TEST_USER_EMAIL`, `QUALITY_TEST_SQL_FQN`, `QUALITY_TEST_FOLDER_FULL_NAME` and
+  `QUALITY_TEST_CONNECTION_TITLE`. If one of them is not set, the tests that need it are skipped.
+  `QUALITY_TEST_FOLDER_FULL_NAME` is a JSON list of folder names, for example `["snowflake-prod", "ANALYTICS", "FINANCE"]`. The folder and the integration must have assets.
 
 To use a local build in OpenTofu, add a `dev_overrides` block to the CLI configuration:
 

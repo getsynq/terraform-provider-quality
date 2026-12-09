@@ -10,6 +10,7 @@ import (
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/domains/members/v1/membersv1grpc"
 	membersv1 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/domains/members/v1"
 	domainsv2 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/domains/v2"
+	sdkacctest "github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -313,22 +314,25 @@ func TestDomainMemberReadError(t *testing.T) {
 	})
 }
 
-// TestAccDomainMember adds a real user to a real domain. It needs TF_ACC=1,
-// the credentials of a test workspace, QUALITY_TEST_DOMAIN_ID and
-// QUALITY_TEST_USER_EMAIL. The user must not be a member of the domain.
+// TestAccDomainMember adds a real user to a domain that the test creates. It
+// needs TF_ACC=1, the credentials of a test workspace and QUALITY_TEST_USER_EMAIL.
 func TestAccDomainMember(t *testing.T) {
-	env := acctest.PreCheckAcc(t, "QUALITY_TEST_DOMAIN_ID", "QUALITY_TEST_USER_EMAIL")
-	domain, email := env[0], env[1]
+	env := acctest.PreCheckAcc(t, "QUALITY_TEST_USER_EMAIL")
+	email := env[0]
 	cfg := fmt.Sprintf(`
 data "quality_user" "test" {
   email = %q
 }
 
+resource "quality_domain" "test" {
+  name = %q
+}
+
 resource "quality_domain_member" "test" {
-  domain_id = %q
+  domain_id = quality_domain.test.id
   user_id   = data.quality_user.test.id
 }
-`, email, domain)
+`, email, "tf-acc-"+sdkacctest.RandString(10))
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: acctest.AccFactories(),
 		Steps: []resource.TestStep{
@@ -338,7 +342,7 @@ resource "quality_domain_member" "test" {
 					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr(memberAddr, "domain_id", domain),
+					resource.TestCheckResourceAttrPair(memberAddr, "domain_id", "quality_domain.test", "id"),
 					resource.TestCheckResourceAttrPair(memberAddr, "user_id", "data.quality_user.test", "id"),
 				),
 			},

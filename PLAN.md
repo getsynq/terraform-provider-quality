@@ -177,7 +177,7 @@ The CRUD, import and plan code of the two resources, with the tests of `AGENTS.m
 The CI, acceptance and release workflows, Dependabot, README, CONTRIBUTING and SECURITY are done. They have not run, as the repository has no GitHub remote yet. Before the first release:
 
 - Create the repository secrets `GPG_PRIVATE_KEY` and `PASSPHRASE`.
-- Create the environment `acceptance` with the secrets `QUALITY_CLIENT_ID` and `QUALITY_CLIENT_SECRET`, and the vars `QUALITY_REGION` or `QUALITY_API_ENDPOINT`, `QUALITY_TEST_USER_EMAIL`, `QUALITY_TEST_SQL_FQN`, `QUALITY_TEST_DOMAIN_ID`, `QUALITY_TEST_FOLDER_FULL_NAME` and `QUALITY_TEST_CONNECTION_TITLE`.
+- Create the environment `acceptance` with the secrets `QUALITY_CLIENT_ID` and `QUALITY_CLIENT_SECRET`, and the vars `QUALITY_REGION` or `QUALITY_API_ENDPOINT`, `QUALITY_TEST_USER_EMAIL`, `QUALITY_TEST_SQL_FQN`, `QUALITY_TEST_FOLDER_FULL_NAME` and `QUALITY_TEST_CONNECTION_TITLE`.
 - Turn on private vulnerability reporting.
 - Wait until the server change of A1 and A3 runs in every region.
 - To run the acceptance tests against a local API server, set `QUALITY_API_ENDPOINT=127.0.0.1:<port>` and the
