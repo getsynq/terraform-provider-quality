@@ -161,14 +161,11 @@ func (d *folderDataSource) Read(ctx context.Context, req datasource.ReadRequest,
 		if resp.Diagnostics.HasError() {
 			return
 		}
-		folder, diags = d.folderOf(ctx, of)
+		var fullName []string
+		folder, fullName, diags = d.folderOf(ctx, of)
 		resp.Diagnostics.Append(diags...)
 		if resp.Diagnostics.HasError() {
 			return
-		}
-		fullName := folder.GetFullName()
-		if len(fullName) == 0 {
-			fullName = []string{folder.GetName()}
 		}
 		m.FullName, diags = types.ListValueFrom(ctx, types.StringType, fullName)
 		resp.Diagnostics.Append(diags...)
@@ -246,8 +243,10 @@ func (d *folderDataSource) browse(ctx context.Context, names []string) (*folders
 	return parent, diags
 }
 
-// folderOf finds the folder of a table with GetFolderOf.
-func (d *folderDataSource) folderOf(ctx context.Context, of folderOfModel) (*foldersv1.Folder, diag.Diagnostics) {
+// folderOf finds the folder of a table with GetFolderOf. It also gives the
+// names of the folders from the root down to the folder, which is the path that
+// browse finds.
+func (d *folderDataSource) folderOf(ctx context.Context, of folderOfModel) (*foldersv1.Folder, []string, diag.Diagnostics) {
 	attr := path.Root("folder_of")
 	sel := selector{
 		fqn:          of.SqlFqn.ValueString(),
@@ -259,7 +258,7 @@ func (d *folderDataSource) folderOf(ctx context.Context, of folderOfModel) (*fol
 	}
 	tables, diags := findTables(ctx, d.client, []selector{sel})
 	if diags.HasError() {
-		return nil, diags
+		return nil, nil, diags
 	}
 	entityID := candidateEntityID(tables[0])
 	out, err := d.client.Folders().GetFolderOf(ctx, &foldersv1.GetFolderOfRequest{
@@ -267,7 +266,7 @@ func (d *folderDataSource) folderOf(ctx context.Context, of folderOfModel) (*fol
 		CollapseSingleChildFolders: proto.Bool(false),
 	})
 	if err != nil {
-		return nil, common.Diagnose("find the folder of the table "+sel.label, err, nil)
+		return nil, nil, common.Diagnose("find the folder of the table "+sel.label, err, nil)
 	}
 	var crumbs [][]*foldersv1.Folder
 	for _, b := range out.GetBreadcrumbsByEntityId()[entityID].GetBreadcrumbs() {
@@ -282,17 +281,17 @@ func (d *folderDataSource) folderOf(ctx context.Context, of folderOfModel) (*fol
 	case 0:
 		diags.AddAttributeError(attr, "Folder not found",
 			fmt.Sprintf("The table with the SQL name %q is in no folder.", sel.fqn))
-		return nil, diags
+		return nil, nil, diags
 	case 1:
 	default:
 		list := make([]string, len(crumbs))
 		for i, fs := range crumbs {
-			list[i] = "- " + quoteNames(fullName(fs[len(fs)-1]))
+			list[i] = "- " + quoteNames(breadcrumbNames(fs))
 		}
 		diags.AddAttributeError(attr, "More than one breadcrumb",
 			fmt.Sprintf("The table with the SQL name %q is in more than one breadcrumb:\n%s\n\n"+
 				"Set `full_name` to the folder that you want, in place of `folder_of`.", sel.fqn, strings.Join(list, "\n")))
-		return nil, diags
+		return nil, nil, diags
 	}
 	fs := crumbs[0]
 	up := int64(1)
@@ -302,17 +301,27 @@ func (d *folderDataSource) folderOf(ctx context.Context, of folderOfModel) (*fol
 	if up > int64(len(fs)) {
 		diags.AddAttributeError(attr.AtName("up"), "Not enough folders",
 			fmt.Sprintf("The table with the SQL name %q has %d folders above it, %s. Set `up` to %d or less.",
-				sel.fqn, len(fs), quoteNames(fullName(fs[len(fs)-1])), len(fs)))
-		return nil, diags
+				sel.fqn, len(fs), quoteNames(breadcrumbNames(fs)), len(fs)))
+		return nil, nil, diags
 	}
-	return fs[int64(len(fs))-up], diags
+	at := int64(len(fs)) - up
+	return fs[at], breadcrumbNames(fs[:at+1]), diags
 }
 
-func fullName(f *foldersv1.Folder) []string {
-	if len(f.GetFullName()) > 0 {
-		return f.GetFullName()
+// breadcrumbNames gives the names of the folders of a breadcrumb, root first:
+// the path that browse finds. It does not use the full_name of a folder: for a
+// folder that is an asset, full_name is the SQL name of the asset, for example
+// ["localhost", "warehouse", "analytics"] for a Postgres schema whose browse
+// path is ["tf-acc-warehouse", "analytics"].
+func breadcrumbNames(fs []*foldersv1.Folder) []string {
+	names := make([]string, 0, len(fs))
+	for _, f := range fs {
+		names = append(names, f.GetName())
+		for _, e := range f.GetElidedFolders() {
+			names = append(names, e.GetName())
+		}
 	}
-	return []string{f.GetName()}
+	return names
 }
 
 func quoteNames(names []string) string {

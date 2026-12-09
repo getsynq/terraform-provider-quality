@@ -530,7 +530,8 @@ data "quality_entities" "test" {
 }
 
 // TestAccFolderDataSource reads a real folder by its full name and the
-// folder of a real table. It needs TF_ACC=1, the credentials of a test
+// folder of a real table. It then reads the folder of the table again by the
+// full name that folder_of gives. It needs TF_ACC=1, the credentials of a test
 // workspace, QUALITY_TEST_FOLDER_FULL_NAME (a JSON list of names) and
 // QUALITY_TEST_SQL_FQN.
 func TestAccFolderDataSource(t *testing.T) {
@@ -556,6 +557,10 @@ data "quality_folder" "of_table" {
     sql_fqn = %q
   }
 }
+
+data "quality_folder" "round_trip" {
+  full_name = data.quality_folder.of_table.full_name
+}
 `, fullName, env[1]),
 			Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttrSet("data.quality_folder.by_name", "id"),
@@ -564,6 +569,7 @@ data "quality_folder" "of_table" {
 				resource.TestCheckResourceAttrSet("data.quality_folder.of_table", "id"),
 				resource.TestCheckResourceAttrSet("data.quality_folder.of_table", "full_name.0"),
 				acctest.CheckSelectsAssets("data.quality_folder.of_table", "resolver_ql"),
+				resource.TestCheckResourceAttrPair("data.quality_folder.round_trip", "id", "data.quality_folder.of_table", "id"),
 			),
 		}},
 	})
