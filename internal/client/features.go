@@ -2,6 +2,8 @@ package client
 
 import (
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/alerts/services/v2/servicesv2grpc"
+	"buf.build/gen/go/getsynq/api/grpc/go/synq/dataproducts/v2/dataproductsv2grpc"
+	"buf.build/gen/go/getsynq/api/grpc/go/synq/domains/v2/domainsv2grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/owners/v1/ownersv1grpc"
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/users/v1/usersv1grpc"
 )
@@ -13,9 +15,12 @@ import (
 // after the server change runs in every region. An RPC that is not in the list
 // is disabled.
 var validateOnly = map[string]bool{
-	ownersv1grpc.OwnersService_UpsertOwner_FullMethodName:     false,
-	ownersv1grpc.OwnersService_UpsertOwnership_FullMethodName: false,
-	servicesv2grpc.AlertsService_Upsert_FullMethodName:        false,
+	// The server change runs in every region since 2026-12-09.
+	ownersv1grpc.OwnersService_UpsertOwner_FullMethodName:        true,
+	ownersv1grpc.OwnersService_UpsertOwnership_FullMethodName:    true,
+	dataproductsv2grpc.DataproductsService_Upsert_FullMethodName: true,
+	domainsv2grpc.DomainsService_Upsert_FullMethodName:           true,
+	servicesv2grpc.AlertsService_Upsert_FullMethodName:           true,
 	// dry_run is an old field of BatchSetUserRoles. Every server knows it.
 	usersv1grpc.UsersService_BatchSetUserRoles_FullMethodName: true,
 }

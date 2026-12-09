@@ -137,6 +137,8 @@ func TestDomainCRUD(t *testing.T) {
 		t.Run(fmt.Sprintf("legacy=%v", legacy), func(t *testing.T) {
 			fake, c := fakeapi.Start(t)
 			fake.SetLegacy(legacy)
+			// An old server ignores validate_only and writes the object.
+			domain.SetValidateOnly(t, !legacy)
 			var id, etag string
 			full := config("Finance", `
   description = "Finance reporting"
@@ -257,6 +259,8 @@ func TestDomainImportAdopts(t *testing.T) {
 		t.Run(fmt.Sprintf("legacy=%v", legacy), func(t *testing.T) {
 			fake, c := fakeapi.Start(t)
 			fake.SetLegacy(legacy)
+			// An old server ignores validate_only and writes the object.
+			domain.SetValidateOnly(t, !legacy)
 			fake.PutDomain(&domainsv2.Domain{
 				Id:         fixedID,
 				Name:       "Finance",
@@ -389,9 +393,11 @@ func TestDomainRefusesOtherNamespace(t *testing.T) {
 				ExpectError: regexp.MustCompile(`(?s)Cannot update the domain: another tool manages it.*tofu state rm`),
 			},
 			{
-				Config:      config("Finance marts", ""),
+				Config:      config("Finance", ""),
+				// OpenTofu plans the configuration before a destroy, so the guard of
+				// the update can stop it first. Both errors say what to do.
 				Destroy:     true,
-				ExpectError: regexp.MustCompile(`Cannot delete the domain: another tool manages it`),
+				ExpectError: regexp.MustCompile(`Cannot (update|delete) the domain: another tool manages it`),
 			},
 			{
 				PreConfig: setNamespace(common.Namespace),
@@ -473,6 +479,8 @@ func TestDomainPlanCheck(t *testing.T) {
 
 func TestDomainAborted(t *testing.T) {
 	fake, c := fakeapi.Start(t)
+	// The test checks the apply. The plan check would get the ABORTED first.
+	domain.SetValidateOnly(t, false)
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: qacctest.Factories(c),
 		Steps: []resource.TestStep{

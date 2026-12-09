@@ -269,10 +269,16 @@ func (r *alertResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 	var plan gen.Model
 	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
 	var etag *string
+	var state gen.Model
 	if !creating {
-		var state gen.Model
 		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 		etag = common.Etag(state.Etag)
+	}
+	if !creating {
+		if d := common.CheckPlannedUpdate("alert", state.Id.ValueString(), state.ConfigNamespace); d.HasError() {
+			resp.Diagnostics.Append(d...)
+			return
+		}
 	}
 	if resp.Diagnostics.HasError() {
 		return
@@ -288,6 +294,9 @@ func (r *alertResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 			}
 			return
 		}
+	}
+	if !creating {
+		resp.Diagnostics.Append(common.WarnResolverQLForm(ctx, selections(ctx, plan), selections(ctx, state))...)
 	}
 	resp.Diagnostics.Append(common.WarnEmptySelections(ctx, r.client, selections(ctx, plan))...)
 	// A replace deletes the alert first. The check of the update would fail,

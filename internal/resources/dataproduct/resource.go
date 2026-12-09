@@ -275,10 +275,16 @@ func (r *dataproductResource) ModifyPlan(ctx context.Context, req resource.Modif
 	var plan gen.Model
 	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
 	var etag *string
+	var state gen.Model
 	if !creating {
-		var state gen.Model
 		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 		etag = common.Etag(state.Etag)
+	}
+	if !creating {
+		if d := common.CheckPlannedUpdate("data product", state.Id.ValueString(), state.ConfigNamespace); d.HasError() {
+			resp.Diagnostics.Append(d...)
+			return
+		}
 	}
 	if resp.Diagnostics.HasError() {
 		return
@@ -291,6 +297,9 @@ func (r *dataproductResource) ModifyPlan(ctx context.Context, req resource.Modif
 	action := "update the data product"
 	if creating {
 		action = "create the data product"
+	}
+	if !creating {
+		resp.Diagnostics.Append(common.WarnResolverQLForm(ctx, selections(ctx, plan), selections(ctx, state))...)
 	}
 	resp.Diagnostics.Append(common.WarnEmptySelections(ctx, r.client, selections(ctx, plan))...)
 	// Upsert carries the definition, so the check covers all attributes.

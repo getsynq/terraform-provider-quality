@@ -218,8 +218,8 @@ func (r *ownershipResource) ModifyPlan(ctx context.Context, req resource.ModifyP
 	var plan gen.Model
 	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
 	var etag *string
+	var state gen.Model
 	if !creating {
-		var state gen.Model
 		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 		etag = common.Etag(state.Etag)
 	}
@@ -279,6 +279,9 @@ func (r *ownershipResource) ModifyPlan(ctx context.Context, req resource.ModifyP
 				return ok, common.Namespace, nil
 			},
 		})
+	}
+	if !creating {
+		resp.Diagnostics.Append(common.WarnResolverQLForm(ctx, selections(ctx, plan), selections(ctx, state))...)
 	}
 	resp.Diagnostics.Append(common.WarnEmptySelections(ctx, r.client, selections(ctx, plan))...)
 	resp.Diagnostics.Append(common.CheckPlan(ctx, common.PlanCheck{

@@ -142,6 +142,8 @@ func TestOwnershipCRUD(t *testing.T) {
 		t.Run(fmt.Sprintf("legacy=%v", legacy), func(t *testing.T) {
 			fake, c := fakeapi.Start(t)
 			fake.SetLegacy(legacy)
+			// An old server ignores validate_only and writes the object.
+			ownership.SetValidateOnly(t, !legacy)
 			putOwner(fake, ownerB, common.Namespace)
 			fake.PutDataproduct(&dataproductsv2.Dataproduct{Id: dpID, Title: "Finance"})
 			const (
@@ -317,6 +319,8 @@ func TestOwnershipImportAdopts(t *testing.T) {
 		t.Run(fmt.Sprintf("legacy=%v", legacy), func(t *testing.T) {
 			fake, c := fakeapi.Start(t)
 			fake.SetLegacy(legacy)
+			// An old server ignores validate_only and writes the object.
+			ownership.SetValidateOnly(t, !legacy)
 			putOwner(fake, ownerA, "")
 			const id = "3e9c6f41-5a7d-4f8e-b1a2-cd3e4f506172"
 			const rql = `in_folder(static_paths("folder-finance"), deep=true)`
@@ -478,6 +482,8 @@ func TestOwnershipPlanCheckSkips(t *testing.T) {
 
 func TestOwnershipAborted(t *testing.T) {
 	fake, c := fakeapi.Start(t)
+	// The test checks the apply. The plan check would get the ABORTED first.
+	ownership.SetValidateOnly(t, false)
 	putOwner(fake, ownerA, common.Namespace)
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: qacctest.Factories(c),

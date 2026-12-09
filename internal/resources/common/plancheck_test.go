@@ -33,7 +33,7 @@ func TestCheckPlan(t *testing.T) {
 	}{
 		{name: "ok", check: PlanCheck{HasValidateOnly: true, Enabled: on}, wantSent: true},
 		{name: "rpc disabled", check: PlanCheck{HasValidateOnly: true, Enabled: off}},
-		{name: "default switch is off", check: PlanCheck{RPC: "/synq.owners.v1.OwnersService/UpsertOwner", HasValidateOnly: true}},
+		{name: "RPC not in the switch list", check: PlanCheck{RPC: "/synq.integrations.v1.IntegrationsService/UpdateIntegration", HasValidateOnly: true}},
 		{name: "no validate_only field", check: PlanCheck{Enabled: on}},
 		{name: "configured unknown", check: PlanCheck{HasValidateOnly: true, Enabled: on, ConfiguredUnknown: true}},
 		{name: "reference missing", check: PlanCheck{HasValidateOnly: true, Enabled: on, References: []Reference{lookup(false, "", nil)}}},

@@ -137,6 +137,8 @@ func TestDataProductCRUD(t *testing.T) {
 		t.Run(fmt.Sprintf("legacy=%v", legacy), func(t *testing.T) {
 			fake, c := fakeapi.Start(t)
 			fake.SetLegacy(legacy)
+			// An old server ignores validate_only and writes the object.
+			dataproduct.SetValidateOnly(t, !legacy)
 			var id, etag string
 			full := config("Finance", `
   description = "Finance reporting"
@@ -267,6 +269,8 @@ func TestDataProductImportAdopts(t *testing.T) {
 		t.Run(fmt.Sprintf("legacy=%v", legacy), func(t *testing.T) {
 			fake, c := fakeapi.Start(t)
 			fake.SetLegacy(legacy)
+			// An old server ignores validate_only and writes the object.
+			dataproduct.SetValidateOnly(t, !legacy)
 			fake.PutDataproduct(&dataproductsv2.Dataproduct{
 				Id:         fixedID,
 				Title:      "Finance",
@@ -404,9 +408,11 @@ func TestDataProductRefusesOtherNamespace(t *testing.T) {
 				ExpectError: regexp.MustCompile(`(?s)Cannot update the data product: another tool manages it.*tofu state rm`),
 			},
 			{
-				Config:      config("Finance marts", ""),
+				Config:      config("Finance", ""),
+				// OpenTofu plans the configuration before a destroy, so the guard of
+				// the update can stop it first. Both errors say what to do.
 				Destroy:     true,
-				ExpectError: regexp.MustCompile(`Cannot delete the data product: another tool manages it`),
+				ExpectError: regexp.MustCompile(`Cannot (update|delete) the data product: another tool manages it`),
 			},
 			{
 				PreConfig: setNamespace(common.Namespace),
@@ -488,6 +494,8 @@ func TestDataProductPlanCheck(t *testing.T) {
 
 func TestDataProductAborted(t *testing.T) {
 	fake, c := fakeapi.Start(t)
+	// The test checks the apply. The plan check would get the ABORTED first.
+	dataproduct.SetValidateOnly(t, false)
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: qacctest.Factories(c),
 		Steps: []resource.TestStep{

@@ -89,6 +89,8 @@ func TestOwnerCRUD(t *testing.T) {
 		t.Run(fmt.Sprintf("legacy=%v", legacy), func(t *testing.T) {
 			fake, c := fakeapi.Start(t)
 			fake.SetLegacy(legacy)
+			// An old server ignores validate_only and writes the object.
+			owner.SetValidateOnly(t, !legacy)
 			var id, etag string
 			resource.UnitTest(t, resource.TestCase{
 				ProtoV6ProviderFactories: qacctest.Factories(c),
@@ -191,6 +193,8 @@ func TestOwnerImportAdopts(t *testing.T) {
 		t.Run(fmt.Sprintf("legacy=%v", legacy), func(t *testing.T) {
 			fake, c := fakeapi.Start(t)
 			fake.SetLegacy(legacy)
+			// An old server ignores validate_only and writes the object.
+			owner.SetValidateOnly(t, !legacy)
 			const id = "5b0c7f43-6f8e-4b8e-9d3a-0f4c3a1e7b11"
 			fake.PutOwner(&ownersv1.Owner{
 				Id:    id,
@@ -281,9 +285,11 @@ func TestOwnerRefusesOtherNamespace(t *testing.T) {
 				ExpectError: regexp.MustCompile(`(?s)Cannot update the owner: another tool manages it.*tofu state rm`),
 			},
 			{
-				Config:      config("Finance analytics", "#finance-data"),
+				Config:      config("Finance", "#finance-data"),
+				// OpenTofu plans the configuration before a destroy, so the guard of
+				// the update can stop it first. Both errors say what to do.
 				Destroy:     true,
-				ExpectError: regexp.MustCompile(`Cannot delete the owner: another tool manages it`),
+				ExpectError: regexp.MustCompile(`Cannot (update|delete) the owner: another tool manages it`),
 			},
 			{
 				PreConfig: setNamespace(common.Namespace),
@@ -376,6 +382,8 @@ func TestOwnerPathMapper(t *testing.T) {
 
 func TestOwnerAborted(t *testing.T) {
 	fake, c := fakeapi.Start(t)
+	// The test checks the apply. The plan check would get the ABORTED first.
+	owner.SetValidateOnly(t, false)
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: qacctest.Factories(c),
 		Steps: []resource.TestStep{

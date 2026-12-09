@@ -301,10 +301,16 @@ func (r *domainResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	var plan gen.Model
 	resp.Diagnostics.Append(resp.Plan.Get(ctx, &plan)...)
 	var etag *string
+	var state gen.Model
 	if !creating {
-		var state gen.Model
 		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 		etag = common.Etag(state.Etag)
+	}
+	if !creating {
+		if d := common.CheckPlannedUpdate("domain", state.Id.ValueString(), state.ConfigNamespace); d.HasError() {
+			resp.Diagnostics.Append(d...)
+			return
+		}
 	}
 	if resp.Diagnostics.HasError() {
 		return
@@ -317,6 +323,9 @@ func (r *domainResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	action := "update the domain"
 	if creating {
 		action = "create the domain"
+	}
+	if !creating {
+		resp.Diagnostics.Append(common.WarnResolverQLForm(ctx, selections(ctx, plan), selections(ctx, state))...)
 	}
 	resp.Diagnostics.Append(common.WarnEmptySelections(ctx, r.client, selections(ctx, plan))...)
 	// Upsert carries the definition, so the check covers all attributes.

@@ -79,7 +79,7 @@ The provider needs these API changes. The work packages name the change that blo
 | A4 | `config_namespace`, `expected_config_namespace` and `validate_only` on domains | WP8 |
 | A5 | Alert adoption of an alert with no namespace, `expected_config_namespace`, `validate_only` | WP9 |
 
-A1, A2, A3, A4 and A5 run in every region since 2026-12-09. The next step is to set their RPCs to `true` in `internal/client/features.go`. What the provider must know from the change:
+A1, A2, A3, A4 and A5 run in every region since 2026-12-09. `internal/client/features.go` enables `validate_only` for their RPCs. What the provider must know from the change:
 
 - A public API client gets the full write rules, so the provider sends `config_namespace = "opentofu"` on every write, also on a delete.
 - `DeleteOwner`, the data product `Delete`, `SetDefinition`, `UpsertDefinitionPart` and `RemoveDefinitionPart` also take `config_namespace`.
@@ -179,7 +179,6 @@ The CI, acceptance and release workflows, Dependabot, README, CONTRIBUTING and S
 - Create the repository secrets `GPG_PRIVATE_KEY` and `PASSPHRASE`.
 - Create the environment `acceptance` with the secrets `QUALITY_CLIENT_ID` and `QUALITY_CLIENT_SECRET`, and the vars `QUALITY_REGION` or `QUALITY_API_ENDPOINT`, `QUALITY_TEST_USER_EMAIL`, `QUALITY_TEST_SQL_FQN`, `QUALITY_TEST_FOLDER_FULL_NAME` and `QUALITY_TEST_CONNECTION_TITLE`.
 - Turn on private vulnerability reporting.
-- Set the RPCs of A1 to A5 to `true` in `internal/client/features.go`. The server change runs in every region since 2026-12-09.
 - To run the acceptance tests against a local API server, set `QUALITY_API_ENDPOINT=127.0.0.1:<port>` and the
   credentials of an API client of that server. The provider then uses no TLS. A test that needs assets skips.
 
@@ -211,7 +210,7 @@ The steps:
 - `is_disabled` is Optional and Computed. A delete that returns `NOT_FOUND` succeeds. Each delete sends the namespace.
 - The server stores the severities and the incident states in their enum order, names a template block that has no name, and ignores the template of a kind other than `issue_lifecycle`. The read keeps the configured value in each case.
 - `take_over_from` is not done. See § Open questions.
-- The plan check is off in `internal/client/features.go` until A5 runs in every region.
+- The plan check is on since A5 runs in every region.
 - The acceptance tests passed against a local API server on 2026-12-08.
 
 ### WP10 `quality_user` resource: done
@@ -335,12 +334,14 @@ These decisions change or add to `DESIGN.md`.
 | A create of an integration that fails with `UNAVAILABLE`, `DEADLINE_EXCEEDED`, `CANCELED` or `UNKNOWN` lists the integrations. If one has the title, the error gives its id to import. | The server makes the id, so the provider never retries the create. |
 | `scripts/validate-examples.sh` runs `init` for an example that uses another provider. It installs the local build from a filesystem mirror with the version `0.0.1`. | `init` does not use `dev_overrides`, and OpenTofu ignores the version `0.0.0` in a mirror. The integrations guide uses the Snowflake and Google providers. |
 | The plan warning for an empty selection runs only if the plan creates or changes the ownership or data product. Every error of `ResolveQuery` skips it with a debug log. | A plan with no change then sends no calls. `INVALID_ARGUMENT` is the job of the `validate_only` check, and a missing scope must not stop the plan. |
+| `internal/client/features.go` enables `validate_only` for the owner, ownership, data product, domain and alert upserts. | The server change of A1 to A5 runs in every region since 2026-12-09. |
+| `ModifyPlan` of an update refuses an object whose refreshed `config_namespace` is another tool's. | The `validate_only` check would get a `FAILED_PRECONDITION` that does not tell what to do. The error of the guard tells the user to run `tofu state rm`. OpenTofu plans the configuration also before a destroy, so a destroy of such an object stops at this error too. |
+| If a planned `resolver_ql` is the same query as a stored text in another form, the plan shows a warning with the stored text. | After an import, the state has the stored text. OpenTofu does no semantic equality during a plan, and a plan value must be the configured value, so the provider cannot remove the change. The user can paste the stored text. |
 
 ## Open questions
 
 - The proto comments mark `resolver_ql` as write only and `rendered_resolver_ql` as read only. `TestAccOwnership` logs both fields of a real read to confirm it.
 - Which code does the real server return for an ownership with an unknown `owner_id`? The fake returns `NOT_FOUND`. A step of `TestAccOwnership` shows it.
-- An import with a `resolver_ql` that is not in the canonical form shows a `resolver_ql` change in the adoption plan. The framework does no semantic equality during a plan. The plan converges after that one apply.
 
 - The registries need the GitHub repository name `terraform-provider-<name>`. Is the name `terraform-provider-quality`, with the registry address `getsynq/quality`?
 - Does an API client with `SCOPE_USER_EDIT` count as an Admin for `BatchSetUserRoles`? Check it in the WP10 acceptance test.

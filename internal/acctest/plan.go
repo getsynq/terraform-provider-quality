@@ -23,6 +23,21 @@ import (
 // other attribute is null.
 func PlanCreate(t *testing.T, c *client.Client, typeName string, config map[string]any) []*tfprotov6.Diagnostic {
 	t.Helper()
+	return planChange(t, c, typeName, nil, config)
+}
+
+// PlanUpdate plans the update of a resource of the type from the prior state
+// to the configuration, and returns the diagnostics of the plan. prior holds
+// the attributes of the state, in the form of the config of PlanCreate. The
+// proposed new state is prior, with each top-level attribute of config in
+// its place.
+func PlanUpdate(t *testing.T, c *client.Client, typeName string, prior, config map[string]any) []*tfprotov6.Diagnostic {
+	t.Helper()
+	return planChange(t, c, typeName, prior, config)
+}
+
+func planChange(t *testing.T, c *client.Client, typeName string, prior, config map[string]any) []*tfprotov6.Diagnostic {
+	t.Helper()
 	ctx := context.Background()
 	srv, err := providerserver.NewProtocol6WithError(provider.NewWithClient("test", c)())()
 	if err != nil {
@@ -52,11 +67,31 @@ func PlanCreate(t *testing.T, c *client.Client, typeName string, config map[stri
 		t.Fatal(err)
 	}
 	cfg := mustDynamic(t, typ, value)
-	prior := mustDynamic(t, typ, nullOf(typ))
+	priorState := mustDynamic(t, typ, nullOf(typ))
+	proposed := cfg
+	if prior != nil {
+		priorValue, err := build(typ, prior)
+		if err != nil {
+			t.Fatal(err)
+		}
+		priorState = mustDynamic(t, typ, priorValue)
+		merged := map[string]any{}
+		for k, v := range prior {
+			merged[k] = v
+		}
+		for k, v := range config {
+			merged[k] = v
+		}
+		proposedValue, err := build(typ, merged)
+		if err != nil {
+			t.Fatal(err)
+		}
+		proposed = mustDynamic(t, typ, proposedValue)
+	}
 	resp, err := srv.PlanResourceChange(ctx, &tfprotov6.PlanResourceChangeRequest{
 		TypeName:         typeName,
-		PriorState:       &prior,
-		ProposedNewState: &cfg,
+		PriorState:       &priorState,
+		ProposedNewState: &proposed,
 		Config:           &cfg,
 	})
 	if err != nil {

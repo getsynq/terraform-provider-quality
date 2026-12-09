@@ -121,3 +121,15 @@ func ReadNamespace(prior types.String, stored string) types.String {
 	}
 	return prior
 }
+
+// CheckPlannedUpdate is the namespace guard of a planned update. namespace is
+// the config_namespace of the refreshed state. The plan then shows the error
+// of CheckOwnership, before the validate_only check sends the request and the
+// server refuses it with a message that does not tell what to do. A null or
+// unknown namespace passes. The update itself reads the object again.
+func CheckPlannedUpdate(kind, id string, namespace types.String) diag.Diagnostics {
+	if namespace.IsNull() || namespace.IsUnknown() {
+		return nil
+	}
+	return CheckOwnership(OpUpdate, kind, id, namespace.ValueString(), "")
+}

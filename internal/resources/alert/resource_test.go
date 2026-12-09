@@ -381,9 +381,11 @@ func TestAlertTakenByOtherTool(t *testing.T) {
 				ExpectError: regexp.MustCompile(`Cannot update the alert: another tool manages it`),
 			},
 			{
-				Config:      incidentAlert("Incidents renamed"),
+				Config:      incidentAlert("Incidents"),
+				// OpenTofu plans the configuration before a destroy, so the guard of
+				// the update can stop it first. Both errors say what to do.
 				Destroy:     true,
-				ExpectError: regexp.MustCompile(`Cannot delete the alert: another tool manages it`),
+				ExpectError: regexp.MustCompile(`Cannot (update|delete) the alert: another tool manages it`),
 			},
 			{
 				// Give the alert back, so that the test can destroy it.
