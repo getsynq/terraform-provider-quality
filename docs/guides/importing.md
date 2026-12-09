@@ -117,9 +117,11 @@ shows no changes. If the object has the namespace `opentofu` already, for exampl
 
 `quality_user` and `quality_domain_member` have no config namespace, so their plan shows no adoption.
 
-If the `resolver_ql` of an ownership or of a data product part is not in the form that the API stores,
-the first plan can also show a change of `resolver_ql`. The apply writes the same selection, and the
-next plan shows no changes.
+If a `resolver_ql` is not in the form that the API stores, the first plan can also show a change of
+`resolver_ql`. The plan then shows the warning "The resolver_ql has another form than the stored text",
+with the stored text. The apply writes the same selection, and the next plan shows no changes. To
+remove the change from the first plan, put the stored text in the configuration. A configuration from
+§ Generate the configuration has the stored text already.
 
 If the plan shows other changes, the configuration does not match the object. The apply changes the
 object to match the configuration. If that is not what you want, change the configuration first.
