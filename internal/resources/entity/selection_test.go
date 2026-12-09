@@ -389,6 +389,46 @@ data "quality_folder" "finance" {
 	}
 }
 
+// TestFolderDataSourceFolderOfRoundTrip uses the full_name of a folder_of read
+// as the full_name of a second read. The real server gives a folder that is an
+// asset its own SQL name as full_name, for example a Postgres schema
+// ["localhost", "warehouse", "analytics"], while the browse path uses the names
+// of the folders, here ["tf-acc-warehouse", "analytics"].
+func TestFolderDataSourceFolderOfRoundTrip(t *testing.T) {
+	fake, c := fakeapi.Start(t)
+	postgres := platformsv1.DataPlatformType_DATA_PLATFORM_TYPE_POSTGRES
+	fake.PutFolder("", &foldersv1.Folder{FolderEntityId: "pg-db", Name: "tf-acc-warehouse", FullName: []string{"tf-acc-warehouse"},
+		Type: entitiesv1.EntityType_ENTITY_TYPE_UNSPECIFIED, Platform: postgres, Role: foldersv1.FolderRole_FOLDER_ROLE_PRIMARY})
+	fake.PutFolder("pg-db", &foldersv1.Folder{FolderEntityId: "pg-schema", Name: "analytics",
+		FullName: []string{"localhost", "warehouse", "analytics"},
+		Type:     entitiesv1.EntityType_ENTITY_TYPE_UNSPECIFIED, Platform: postgres, Role: foldersv1.FolderRole_FOLDER_ROLE_PRIMARY})
+	fake.PutSQLTable("warehouse.analytics.orders", candidate(fake, "pg-orders", "localhost", postgres))
+	fake.PutBreadcrumb("pg-orders", "pg-db", "pg-schema")
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: acctest.Factories(c),
+		Steps: []resource.TestStep{{
+			Config: `
+data "quality_folder" "of_table" {
+  folder_of = {
+    sql_fqn = "warehouse.analytics.orders"
+  }
+}
+
+data "quality_folder" "by_name" {
+  full_name = data.quality_folder.of_table.full_name
+}
+`,
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr("data.quality_folder.of_table", "full_name.#", "2"),
+				resource.TestCheckResourceAttr("data.quality_folder.of_table", "full_name.0", "tf-acc-warehouse"),
+				resource.TestCheckResourceAttr("data.quality_folder.of_table", "full_name.1", "analytics"),
+				resource.TestCheckResourceAttr("data.quality_folder.by_name", "id", "pg-schema"),
+			),
+		}},
+	})
+}
+
 func TestFolderDataSourceFolderOfErrors(t *testing.T) {
 	fake, c := fakeapi.Start(t)
 	folderTree(fake)
