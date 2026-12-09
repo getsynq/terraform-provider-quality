@@ -47,7 +47,7 @@ resource "quality_owner" "finance" {
 - `config_namespace` (String) The namespace of the configuration-as-code config that writes this owner. Unset for an owner that no config writes. The namespace also covers the ownerships of the owner. A write that names another namespace fails (see `UpsertOwnerRequest.config_namespace`). The namespace `opentofu` is for the OpenTofu and Terraform provider. The namespace `app` is for an owner that a user detached from its config in the app.
 
 The provider always writes `opentofu`. After the import of an object with no config namespace, the plan shows this change once.
-- `entity_id` (String) Stable, opaque platform identifier of this owner (of the form "owner-<uuid>"). Output-only — the server derives it; never construct it by hand. This is the exact value other Coalesce Quality APIs accept as an owner reference (for example `owner_path` in `synq.alerts.v2.Owner` and `synq.alerts.v2.OwnerTarget`), so read it here and pass it there to point at the same owner without needing to know how it is formed.
+- `entity_id` (String) The opaque entity id of the owner. The server makes it. Do not construct or change it. Other Coalesce Quality APIs take it as a reference to the owner.
 - `etag` (String) Entity tag for optimistic concurrency: pass it back on UpsertOwner / DeleteOwner to guard against overwriting a concurrent change. Form: `W/"<id>-<version>"`. Opaque — do not parse.
 - `id` (String) Opaque id of the owner (a UUID) supplied by the caller on create, which makes UpsertOwner idempotent. This is the id used to address the owner on this API (creating ownerships under it, deleting it).
 
@@ -100,7 +100,7 @@ Optional:
 
 Required:
 
-- `member_id` (String) Teams member id that is actually mentioned. A workspace user's Teams member id is available from `synq.users.v1.UsersService` — the `msteams:<id>` entry in `GetUserIdentities`, or an `ms_teams` alias on the user.
+- `member_id` (String) The Microsoft Teams member id of the person that the message mentions. The `msteams:<id>` identity of a workspace user gives it.
 
 Optional:
 
@@ -150,7 +150,7 @@ Optional:
 
 Required:
 
-- `slack_id` (String) Slack user id that is actually mentioned (e.g. "U0123456789"). A workspace user's Slack id is available from `synq.users.v1.UsersService` — the `slack:<id>` entry in `GetUserIdentities`, or a `slack` alias on the user.
+- `slack_id` (String) The Slack user id of the person that the message mentions, for example `U0123456789`. The `slack:<id>` identity of a workspace user gives it.
 
 Optional:
 
@@ -164,7 +164,7 @@ Optional:
 
 Required:
 
-- `user_emails` (List of String) Emails of the users to notify. Each should match a workspace user; look them up via `synq.users.v1.UsersService.ListUsers` / `GetByEmail`.
+- `user_emails` (List of String) The emails of the workspace users to notify. The `email` of the `quality_user` data source gives the email of a user.
 
 ## Import
 

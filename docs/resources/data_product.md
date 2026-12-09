@@ -81,7 +81,7 @@ Known values: `PRIORITY_P3`, `PRIORITY_P2`, `PRIORITY_P1`.
 - `config_namespace` (String) The namespace of the configuration-as-code config that writes this data product. Unset for a data product that no config writes. A write that names another namespace fails (see `UpsertRequest.config_namespace`). The namespace `opentofu` is for the OpenTofu and Terraform provider. The namespace `app` is for a data product that a user detached from its config in the app.
 
 The provider always writes `opentofu`. After the import of an object with no config namespace, the plan shows this change once.
-- `entity_id` (String) Stable, opaque platform identifier of this data product (of the form "dataproduct-<uuid>"). Output-only — the server derives it; never construct it by hand. This is the value other Coalesce Quality APIs accept as an entity reference for this product (lineage, entities, alerts), so read it here and pass it there to point at the same product without needing to know how it is formed. `synq.owners.v1.OwnershipSelection.dataproduct_id` accepts this `entity_id` directly (or the bare `id`).
+- `entity_id` (String) The opaque entity id of the data product. The server makes it. Do not construct or change it. Other Coalesce Quality APIs take it as a reference to the data product.
 - `etag` (String) Entity tag for optimistic concurrency: pass back on Upsert / Delete / definition writes to guard against overwriting a concurrent change. Form: `W/"<id>-<version>"`. Opaque — do not parse.
 - `id` (String) Opaque id of the data product (a UUID). Supplied by the caller on create, which makes Upsert idempotent.
 

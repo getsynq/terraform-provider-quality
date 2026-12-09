@@ -19,10 +19,14 @@ func TestUnimplementedInterceptor(t *testing.T) {
 		t.Fatalf("code = %v, want Unimplemented", status.Code(err))
 	}
 	msg := status.Convert(err).Message()
-	for _, want := range []string{"Upgrade the provider", "/example.v1.ExampleService/Upsert", "unknown method Upsert"} {
+	for _, want := range []string{"Upgrade the provider", "ExampleService/Upsert", "unknown method Upsert"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("message %q does not contain %q", msg, want)
 		}
+	}
+	// The message names the service and the method, not the proto package.
+	if strings.Contains(msg, "example.v1") {
+		t.Errorf("message %q contains the proto package", msg)
 	}
 }
 

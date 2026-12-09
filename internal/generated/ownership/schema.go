@@ -41,7 +41,7 @@ func Schema() schema.Schema {
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"id": schema.StringAttribute{
-				Description:   "Opaque id of the ownership (a UUID) supplied by the caller on create, which makes UpsertOwnership idempotent. This is the same value `synq.alerts.services.v2.AlertsService` reports as the ownership reference (`synq.alerts.v2.Owner.ownership_id`) on an alert attributed to this owner.",
+				Description:   "The id of the ownership, a UUID. The provider makes it on create. An alert that the ownership routes gives it as its ownership reference.",
 				Computed:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},

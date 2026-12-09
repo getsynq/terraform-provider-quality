@@ -10,10 +10,16 @@ their state and the decisions. `DESIGN.md` holds the design and its reasons.
 ## Hard rules
 
 - Write "Coalesce Quality" for the product. Never write the old product name in code, comments, docs,
-  examples, test names, commit messages or PR text. These identifiers stay as they are, because the code
-  cannot rename them: the `getsynq` GitHub organization and Go module paths, the `synq.*` proto packages,
-  the `synq.io` API hosts, enum values such as `SOURCE_SYNQ`, and binary names such as `synqcli`. Do not mention the legacy `SYNQ_*`
-  environment variables in docs.
+  examples, test names, commit messages or PR text.
+- A user never sees the old product name. This applies to the registry docs, the guides, the attribute
+  descriptions, the examples and the diagnostics. Do not show a proto package (`synq.owners.v1`), a full
+  gRPC method name or an enum value with the old name in them. Name the attribute, the data source or the
+  RPC (`UpsertOwner`). If a proto comment names them, replace it with `description` in `tfschema.yaml`.
+  `protoschema.EnumValues` leaves out the enum values with the old name. The two exceptions are the
+  links to `docs.synq.io` and the name of the `synqcli` binary, because users type them.
+- Code can use the identifiers that it cannot rename: the `getsynq` GitHub organization and Go module
+  paths, the `synq.*` proto packages, the `synq.io` API hosts and the enum values. Do not mention the
+  legacy `SYNQ_*` environment variables.
 - Never write a customer name, a workspace identifier or a customer's data. Use generic examples
   (`analytics`, `finance`, `alice@example.com`).
 - Never write internal paths, service names or URLs of the private monorepo. Name the public proto
@@ -113,7 +119,7 @@ user to upgrade the provider. Do not catch `UNIMPLEMENTED` in a resource.
 - Every write of an object with a config namespace sends `opentofu`.
 - If a stored object has another config namespace, the provider refuses to import, update or delete it. The error names the namespace.
 - If a stored object has no config namespace, an import adopts it. Each resource has a computed `config_namespace` attribute with the plan value `opentofu`, so the plan after the import shows that update. The import itself writes nothing.
-- If a stored object has a `source` other than `SOURCE_SYNQ`, the provider refuses to import or update it.
+- If a stored object comes from an integration (its `source` is not `common.SourceDefault`), the provider refuses to import or update it.
 
 ### Plans must converge
 

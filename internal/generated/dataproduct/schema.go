@@ -71,7 +71,7 @@ func Schema() schema.Schema {
 				Computed:    true,
 			},
 			"entity_id": schema.StringAttribute{
-				Description:   "Stable, opaque platform identifier of this data product (of the form \"dataproduct-<uuid>\"). Output-only — the server derives it; never construct it by hand. This is the value other Coalesce Quality APIs accept as an entity reference for this product (lineage, entities, alerts), so read it here and pass it there to point at the same product without needing to know how it is formed. `synq.owners.v1.OwnershipSelection.dataproduct_id` accepts this `entity_id` directly (or the bare `id`).",
+				Description:   "The opaque entity id of the data product. The server makes it. Do not construct or change it. Other Coalesce Quality APIs take it as a reference to the data product.",
 				Computed:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},

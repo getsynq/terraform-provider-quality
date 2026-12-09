@@ -335,14 +335,23 @@ func cleanComment(c string) string {
 	return strings.TrimSpace(strings.Join(out, "\n"))
 }
 
+// oldProductName is in some enum value names. EnumValues leaves them out.
+const oldProductName = "SYNQ"
+
 // EnumValues returns the names of the values of an enum. It leaves out a zero
-// value whose name ends with `_UNSPECIFIED`.
+// value whose name ends with `_UNSPECIFIED`, and each value with oldProductName.
 func EnumValues(ed protoreflect.EnumDescriptor) []string {
 	var out []string
 	values := ed.Values()
 	for i := 0; i < values.Len(); i++ {
 		v := values.Get(i)
 		if v.Number() == 0 && strings.HasSuffix(string(v.Name()), "_UNSPECIFIED") {
+			continue
+		}
+		// A value with the old product name in it is not for users, and the
+		// docs do not show that name. The value stays valid, as an enum
+		// attribute has no OneOf validator.
+		if strings.Contains(string(v.Name()), oldProductName) {
 			continue
 		}
 		out = append(out, string(v.Name()))

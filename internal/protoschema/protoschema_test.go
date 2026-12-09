@@ -1,8 +1,11 @@
 package protoschema
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
+	platformsv1 "buf.build/gen/go/getsynq/api/protocolbuffers/go/synq/platforms/v1"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"github.com/getsynq/terraform-provider-quality/cmd/protoc-gen-quality-tfschema/testdata/testpb"
@@ -76,5 +79,19 @@ func TestEnumValues(t *testing.T) {
 	got := EnumValues(testpb.Color(0).Descriptor())
 	if len(got) != 2 || got[0] != "COLOR_RED" || got[1] != "COLOR_BLUE" {
 		t.Errorf("EnumValues = %v", got)
+	}
+}
+
+// The docs do not show the old product name. A value with it is still valid,
+// as an enum attribute has no OneOf validator.
+func TestEnumValuesLeavesOutTheOldProductName(t *testing.T) {
+	got := EnumValues(platformsv1.DataPlatformType(0).Descriptor())
+	if !slices.Contains(got, "DATA_PLATFORM_TYPE_SNOWFLAKE") {
+		t.Fatalf("EnumValues = %v, want the warehouse values", got)
+	}
+	for _, v := range got {
+		if strings.Contains(v, "SYNQ") {
+			t.Errorf("EnumValues has %s", v)
+		}
 	}
 }

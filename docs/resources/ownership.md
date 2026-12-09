@@ -85,7 +85,7 @@ resource "quality_ownership" "finance_product" {
 
 The provider always writes `opentofu`. After the import of an object with no config namespace, the plan shows this change once.
 - `etag` (String) Entity tag for optimistic concurrency: pass it back on UpsertOwnership / DeleteOwnership to guard against overwriting a concurrent change. Form: `W/"<id>-<version>"`. Opaque — do not parse.
-- `id` (String) Opaque id of the ownership (a UUID) supplied by the caller on create, which makes UpsertOwnership idempotent. This is the same value `synq.alerts.services.v2.AlertsService` reports as the ownership reference (`synq.alerts.v2.Owner.ownership_id`) on an alert attributed to this owner.
+- `id` (String) The id of the ownership, a UUID. The provider makes it on create. An alert that the ownership routes gives it as its ownership reference.
 
 <a id="nestedatt--selection"></a>
 ### Nested Schema for `selection`

@@ -34,8 +34,8 @@ The provider and `synqcli` each refuse an object of the other tool:
   `config_namespace` attribute. Its plan value is always `opentofu`. The plan after the import shows an
   update of `config_namespace`, and the apply stores it. The import itself writes nothing.
 - Until that apply, a `synqcli` configuration can adopt the object. Run the apply right after the import.
-- If a stored owner, data product or domain has a `source` other than `SOURCE_SYNQ`, the provider
-  refuses to import or update it. An alert has no `source` field.
+- If a stored owner, data product or domain comes from an integration (its `source` is not
+  `common.SourceDefault`), the provider refuses to import or update it. An alert has no `source` field.
 
 An ownership has no config namespace. The namespace of its owner applies to it:
 

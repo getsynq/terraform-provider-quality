@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -25,8 +26,23 @@ func unimplementedInterceptor(
 ) error {
 	err := invoker(ctx, method, req, reply, cc, opts...)
 	if status.Code(err) == codes.Unimplemented {
-		return status.Error(codes.Unimplemented, fmt.Sprintf(UpgradeHint, method)+
+		return status.Error(codes.Unimplemented, fmt.Sprintf(UpgradeHint, shortMethod(method))+
 			" Server message: "+status.Convert(err).Message())
 	}
 	return err
+}
+
+// shortMethod returns the service and the method of a full gRPC method name
+// without the proto package: "/a.b.v1.OwnersService/UpsertOwner" gives
+// "OwnersService/UpsertOwner".
+func shortMethod(method string) string {
+	method = strings.TrimPrefix(method, "/")
+	service, name, ok := strings.Cut(method, "/")
+	if !ok {
+		return method
+	}
+	if i := strings.LastIndex(service, "."); i >= 0 {
+		service = service[i+1:]
+	}
+	return service + "/" + name
 }

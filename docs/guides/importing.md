@@ -150,7 +150,7 @@ If OpenTofu must not manage the object, remove the `import` block and the `resou
 ### An object that comes from an integration
 
 An integration syncs some objects into Coalesce Quality, for example the owners and the data products of a data
-catalog. Their `source` is not `SOURCE_SYNQ`. The provider does not import or update them. Change such an
+catalog. Their source is that integration, not the app or the API. The provider does not import or update them. Change such an
 object in the system that it comes from.
 
 ### An ownership of an owner of another tool

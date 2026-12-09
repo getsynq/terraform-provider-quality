@@ -36,6 +36,21 @@ resources:
       # ContactList gives the contacts presence on a partial update. The
       # provider always sends the full list.
       - contacts
+    description:
+      # The proto comments name proto packages and RPCs. The docs name the
+      # attributes and data sources of the provider.
+      entity_id: >-
+        The opaque entity id of the owner. The server makes it. Do not construct or change it.
+        Other Coalesce Quality APIs take it as a reference to the owner.
+      contacts.ms_teams.mentions.member.member_id: >-
+        The Microsoft Teams member id of the person that the message mentions. The `msteams:<id>`
+        identity of a workspace user gives it.
+      contacts.slack.mentions.user.slack_id: >-
+        The Slack user id of the person that the message mentions, for example `U0123456789`.
+        The `slack:<id>` identity of a workspace user gives it.
+      contacts.users.user_emails: >-
+        The emails of the workspace users to notify. The `email` of the `quality_user` data source
+        gives the email of a user.
 
   - name: quality_ownership
     upsert: synq.owners.v1.UpsertOwnershipRequest
@@ -76,6 +91,9 @@ resources:
       # The proto comments also accept other id forms. The provider tells the
       # user to pass the id of the resource.
       owner_id: The `id` of the `quality_owner` that this ownership belongs to.
+      id: >-
+        The id of the ownership, a UUID. The provider makes it on create. An alert that the
+        ownership routes gives it as its ownership reference.
       selection.dataproduct_id: >-
         All assets of one data product. Set the `id` of the `quality_data_product`.
         The data product must exist when the provider writes the ownership.
@@ -127,6 +145,9 @@ resources:
       definition.parts.entity_id: >-
         The opaque entity id of one asset. Get it from the `id` of the `quality_entity`
         data source. Do not construct or change an entity id.
+      entity_id: >-
+        The opaque entity id of the data product. The server makes it. Do not construct or
+        change it. Other Coalesce Quality APIs take it as a reference to the data product.
 
   - name: quality_domain
     upsert: synq.domains.v2.UpsertRequest

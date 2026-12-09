@@ -55,7 +55,7 @@ func Schema() schema.Schema {
 				Computed:    true,
 			},
 			"entity_id": schema.StringAttribute{
-				Description:   "Stable, opaque platform identifier of this owner (of the form \"owner-<uuid>\"). Output-only — the server derives it; never construct it by hand. This is the exact value other Coalesce Quality APIs accept as an owner reference (for example `owner_path` in `synq.alerts.v2.Owner` and `synq.alerts.v2.OwnerTarget`), so read it here and pass it there to point at the same owner without needing to know how it is formed.",
+				Description:   "The opaque entity id of the owner. The server makes it. Do not construct or change it. Other Coalesce Quality APIs take it as a reference to the owner.",
 				Computed:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
@@ -136,7 +136,7 @@ func SlackUserMentionAttributes() map[string]schema.Attribute {
 			Default:     stringdefault.StaticString(""),
 		},
 		"slack_id": schema.StringAttribute{
-			Description: "Slack user id that is actually mentioned (e.g. \"U0123456789\"). A workspace user's Slack id is available from `synq.users.v1.UsersService` — the `slack:<id>` entry in `GetUserIdentities`, or a `slack` alias on the user.",
+			Description: "The Slack user id of the person that the message mentions, for example `U0123456789`. The `slack:<id>` identity of a workspace user gives it.",
 			Required:    true,
 		},
 	}
@@ -579,7 +579,7 @@ func EmailContactObjectFromProto(ctx context.Context, msg *ownersv1.EmailContact
 func MsTeamsMemberMentionAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"member_id": schema.StringAttribute{
-			Description: "Teams member id that is actually mentioned. A workspace user's Teams member id is available from `synq.users.v1.UsersService` — the `msteams:<id>` entry in `GetUserIdentities`, or an `ms_teams` alias on the user.",
+			Description: "The Microsoft Teams member id of the person that the message mentions. The `msteams:<id>` identity of a workspace user gives it.",
 			Required:    true,
 		},
 		"name": schema.StringAttribute{
@@ -834,7 +834,7 @@ func MsTeamsContactObjectFromProto(ctx context.Context, msg *ownersv1.MsTeamsCon
 func UserContactAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"user_emails": schema.ListAttribute{
-			Description: "Emails of the users to notify. Each should match a workspace user; look them up via `synq.users.v1.UsersService.ListUsers` / `GetByEmail`.",
+			Description: "The emails of the workspace users to notify. The `email` of the `quality_user` data source gives the email of a user.",
 			Required:    true,
 			ElementType: types.StringType,
 		},
