@@ -3,8 +3,9 @@ variable "postgres_password" {
   sensitive = true
 }
 
-# A Postgres integration. The password is write-only: the state does not keep
-# it. To send a new password, change the password and password_wo_version.
+# A Postgres integration. The password is write-only, so it is not stored in
+# state. To send a new password, change both the password and
+# password_wo_version.
 resource "quality_integration" "orders_db" {
   title = "orders-db"
   config = {

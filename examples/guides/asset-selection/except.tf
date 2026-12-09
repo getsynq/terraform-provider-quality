@@ -1,6 +1,6 @@
-# The assets of the analytics database that no dbt model of the project "shop"
-# builds. identities_of gives the tables of the dbt models, because a dbt
-# model and its table are one asset.
+# The assets in the analytics database that no dbt model in the "shop" project
+# builds. identities_of returns the tables of the dbt models, because a dbt
+# model and its table are the same asset.
 data "quality_folder" "analytics" {
   full_name = ["Snowflake production", "ANALYTICS"]
   deep      = true

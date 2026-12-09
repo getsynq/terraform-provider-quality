@@ -41,26 +41,26 @@ func (d *dataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp 
 	attrs := selectorAttributes()
 	attrs["id"] = schema.StringAttribute{
 		Computed: true,
-		Description: "The opaque entity id of the asset. Give it to an attribute that takes an entity id, " +
-			"for example a part of a `quality_data_product`. Do not construct, parse or change it.",
+		Description: "The opaque entity id of the asset. Use it in an argument that takes an entity id, " +
+			"for example a part of a `quality_data_product`. Never build, parse or change it yourself.",
 	}
 	attrs["identity_entity_ids"] = schema.ListAttribute{
 		Computed:    true,
 		ElementType: types.StringType,
-		Description: "The opaque entity ids of all the assets in the identity group of the asset, the asset included. " +
+		Description: "The opaque entity ids of every asset in the identity group of the asset, including the asset itself. " +
 			"For example, a dbt model and its table are in one identity group.",
 	}
 	for name, a := range outputAttributes() {
 		attrs[name] = a
 	}
 	resp.Schema = schema.Schema{
-		Description: "Resolves the coordinates of an asset to its opaque entity id. " +
+		Description: "Looks up an asset by its coordinates and returns its opaque entity id. " +
 			"An asset is a table, a dbt model, a dashboard and so on. " +
 			"Set exactly one identifier: `sql_fqn` or one of the identifier attributes. " +
-			"If the asset does not exist, the read fails.\n\n" +
+			"The read fails if the asset does not exist.\n\n" +
 			"To select the asset in a `quality_ownership` or a `quality_data_product`, use `resolver_ql`. " +
-			"Select a single asset only if no folder or connection selects the same assets: " +
-			"see `quality_folder` and `quality_connection`.",
+			"Select a single asset only if no folder or connection already selects the same assets. " +
+			"See `quality_folder` and `quality_connection`.",
 		Attributes: attrs,
 	}
 }
@@ -161,7 +161,7 @@ func outputAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"name": schema.StringAttribute{
 			Computed:    true,
-			Description: "The name of the asset, as the app shows it.",
+			Description: "The name of the asset as the app shows it.",
 		},
 		"type": schema.StringAttribute{
 			Computed: true,
@@ -170,7 +170,7 @@ func outputAttributes() map[string]schema.Attribute {
 		},
 		"resolver_ql": schema.StringAttribute{
 			Computed: true,
-			Description: "A ResolverQL text that selects the asset. Give it to the `resolver_ql` " +
+			Description: "A ResolverQL query that selects the asset. Use it as the `resolver_ql` " +
 				"of a `quality_ownership` or of a data product part.",
 		},
 	}

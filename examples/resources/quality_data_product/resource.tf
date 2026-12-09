@@ -1,15 +1,15 @@
-# The folder of the schema FINANCE, as the catalog shows it.
+# The folder of the FINANCE schema, as shown in the catalog.
 data "quality_folder" "finance" {
   full_name = ["snowflake-prod", "ANALYTICS", "FINANCE"]
 }
 
-# The entity id of a pinned table comes from a lookup.
+# Look up the entity id of a table to pin.
 data "quality_entity" "orders" {
   sql_fqn = "analytics.reporting.orders"
 }
 
-# A data product with the assets in the schema FINANCE and one pinned table.
-# An asset is a member if it matches one part.
+# A data product with the assets in the FINANCE schema and one pinned table.
+# An asset is a member if it matches any part.
 resource "quality_data_product" "finance" {
   title       = "Finance reporting"
   description = "The tables and models of the monthly finance report."
@@ -23,7 +23,7 @@ resource "quality_data_product" "finance" {
   }
 }
 
-# The owner of the data product gets the alerts about its assets.
+# The owner of the data product receives alerts about its assets.
 resource "quality_owner" "finance" {
   title = "Finance analytics"
   contacts = [

@@ -45,36 +45,36 @@ func (d *entitiesDataSource) Metadata(_ context.Context, req datasource.Metadata
 
 func (d *entitiesDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Resolves the SQL names of tables and views to their opaque entity ids, in one call. " +
-			"Each name must give exactly one asset. If a name gives no asset or more than one, " +
+		Description: "Looks up the SQL names of tables and views and returns their opaque entity ids, in one call. " +
+			"Each name must match exactly one asset. If a name matches no asset or more than one, " +
 			"the read fails and lists each problem.\n\n" +
-			"Select assets by name only if no folder or connection selects the same assets: " +
-			"see `quality_folder` and `quality_connection`. A folder also selects the assets that are added to it later.",
+			"Select assets by name only if no folder or connection already selects the same assets. " +
+			"See `quality_folder` and `quality_connection`. A folder also selects the assets that are added to it later.",
 		Attributes: map[string]schema.Attribute{
 			sqlFqnsAttr: schema.SetAttribute{
 				Required:    true,
 				ElementType: types.StringType,
-				Description: "The names of the tables and views as SQL writes them, for example `analytics.finance.orders`.",
+				Description: "The SQL names of the tables and views, for example `analytics.finance.orders`.",
 			},
 			connectionIDAttr: schema.StringAttribute{
 				Optional: true,
-				Description: "The id of the integration of the tables. Set it if tables of more than one integration " +
-					"have the same name. It applies to each name.",
+				Description: "The id of the integration of the tables. Set it if tables in more than one integration " +
+					"have the same name. It applies to every name.",
 			},
 			platformAttr: schema.StringAttribute{
 				Optional: true,
-				Description: "The data platform of the tables. Set it if tables of more than one data platform " +
-					"have the same name. It applies to each name.\n\nKnown values: " +
+				Description: "The data platform of the tables. Set it if tables on more than one data platform " +
+					"have the same name. It applies to every name.\n\nKnown values: " +
 					knownValues(platformsv1.DataPlatformType(0).Descriptor()) + ".",
 			},
 			"ids": schema.SetAttribute{
 				Computed:    true,
 				ElementType: types.StringType,
-				Description: "The opaque entity ids of the assets. Do not construct, parse or change them.",
+				Description: "The opaque entity ids of the assets. Never build, parse or change them yourself.",
 			},
 			"resolver_ql": schema.StringAttribute{
 				Computed: true,
-				Description: "A ResolverQL text that selects the assets. Give it to the `resolver_ql` " +
+				Description: "A ResolverQL query that selects the assets. Use it as the `resolver_ql` " +
 					"of a `quality_ownership` or of a data product part.",
 			},
 		},

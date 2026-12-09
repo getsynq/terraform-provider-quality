@@ -53,7 +53,7 @@ func (d *dataSource) Metadata(_ context.Context, req datasource.MetadataRequest,
 func (d *dataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Reads a member of the Coalesce Quality workspace by email. " +
-			"If the workspace has no member with the email, the read fails.",
+			"The read fails if the workspace has no member with that email.",
 		Attributes: map[string]schema.Attribute{
 			"email": schema.StringAttribute{
 				Required:    true,
@@ -74,8 +74,8 @@ func (d *dataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp 
 			"identities": schema.ListAttribute{
 				Computed:    true,
 				ElementType: types.StringType,
-				Description: "The canonical identity strings of the user. " +
-					"The list has the identity of the user id and each linked alias, for example `email:<email>`.",
+				Description: "The canonical identity strings of the user: one for the user id and one for each " +
+					"linked alias, for example `email:<email>`.",
 			},
 			"roles": schema.SetAttribute{
 				Computed:    true,
@@ -86,12 +86,12 @@ func (d *dataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp 
 			},
 			"status": schema.StringAttribute{
 				Computed: true,
-				Description: "How far the user is in joining the workspace. " +
+				Description: "How far the user has got in joining the workspace. " +
 					"Known values: " + enumValues(usersv1.UserStatus_name) + ".",
 			},
 			"created_at": schema.StringAttribute{
 				Computed:    true,
-				Description: "The time of the creation of the user account, in RFC 3339 format.",
+				Description: "When the user account was created, in RFC 3339 format.",
 			},
 		},
 	}

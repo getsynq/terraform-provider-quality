@@ -3,15 +3,15 @@
 page_title: "quality_ownership Resource - quality"
 subcategory: ""
 description: |-
-  An ownership assigns a set of data assets to an owner and configures the alerts routed to that owner about those assets. In the app this is the owner's "Owned assets". One owner can hold many ownerships; deleting the owner deletes all of its ownerships.
-  Import an ownership with its id. The provider does not import or change an ownership whose owner another tool manages. If the configuration does not set an alert field, the provider keeps the stored value, so a change in the app shows no change in the plan.
+  An ownership assigns a set of assets to an owner and sets how the alerts about those assets reach the owner. In the app, ownerships show as the "Owned assets" of an owner. An owner can have many ownerships. Deleting the owner deletes all of its ownerships.
+  To import an ownership, use its id. The provider does not import or change an ownership whose owner another tool manages. If the configuration does not set an alert field, the provider keeps the stored value, so a change made in the app does not show up as drift in the plan.
 ---
 
 # quality_ownership (Resource)
 
-An ownership assigns a set of data assets to an owner and configures the alerts routed to that owner about those assets. In the app this is the owner's "Owned assets". One owner can hold many ownerships; deleting the owner deletes all of its ownerships.
+An ownership assigns a set of assets to an owner and sets how the alerts about those assets reach the owner. In the app, ownerships show as the "Owned assets" of an owner. An owner can have many ownerships. Deleting the owner deletes all of its ownerships.
 
-Import an ownership with its `id`. The provider does not import or change an ownership whose owner another tool manages. If the configuration does not set an `alert` field, the provider keeps the stored value, so a change in the app shows no change in the plan.
+To import an ownership, use its `id`. The provider does not import or change an ownership whose owner another tool manages. If the configuration does not set an `alert` field, the provider keeps the stored value, so a change made in the app does not show up as drift in the plan.
 
 ## Example Usage
 
@@ -23,13 +23,13 @@ resource "quality_owner" "finance" {
   ]
 }
 
-# The folder of the schema FINANCE, as the catalog shows it.
+# The folder of the FINANCE schema, as shown in the catalog.
 data "quality_folder" "finance" {
   full_name = ["snowflake-prod", "ANALYTICS", "FINANCE"]
 }
 
-# The assets in the schema belong to the owner. An alert of the severity
-# error or fatal on these assets goes to the contacts of the owner.
+# Assign the assets in the schema to the owner. Alerts with severity error or
+# fatal on these assets go to the owner's contacts.
 resource "quality_ownership" "finance_marts" {
   owner_id = quality_owner.finance.id
   selection = {
@@ -44,7 +44,7 @@ resource "quality_ownership" "finance_marts" {
   }
 }
 
-# All assets of a data product belong to the owner. Set the id of the
+# Assign all assets of a data product to the owner by setting the id of the
 # quality_data_product.
 resource "quality_data_product" "finance" {
   title = "Finance reporting"
@@ -77,25 +77,21 @@ resource "quality_ownership" "finance_product" {
 
 ### Read-Only
 
-- `config_namespace` (String) The namespace of the configuration-as-code config that sends this write. An ownership has no namespace of its own: the namespace of its owner covers it. The server compares this value with the namespace that is stored on the owner, with the rules of `UpsertOwnerRequest.config_namespace`. A write of an ownership never changes the namespace of an owner. The server checks these owners:
+- `config_namespace` (String) The config namespace of the tool that writes this ownership. An ownership has no namespace of its own: the namespace of its owner covers it. The server checks this value against the namespace stored on the owner, with the same rules as for a `quality_owner`. Writing an ownership never changes the namespace of an owner. The server checks the owner of `owner_id`, the current owner of the ownership if the write moves it to another owner, and, if the selection is a data product, the owner of every other ownership of that data product, because the write removes those ownerships.
 
-- the owner of `owner_id`;
-- the stored owner of the ownership, if the write moves it to another owner;
-- the owner of each other ownership of the data product, if the selection is a data product, as the write removes those ownerships.
-
-The provider always writes `opentofu`. After the import of an object with no config namespace, the plan shows this change once.
-- `etag` (String) Entity tag for optimistic concurrency: pass it back on UpsertOwnership / DeleteOwnership to guard against overwriting a concurrent change. Form: `W/"<id>-<version>"`. Opaque — do not parse.
-- `id` (String) The id of the ownership, a UUID. The provider makes it on create. An alert that the ownership routes gives it as its ownership reference.
+The provider always writes `opentofu`. If you import an object that has no config namespace, the next plan shows one update that sets it.
+- `etag` (String) The version tag of the object at the last read. The provider sends it with each update and delete. If someone changed the object since that read, the API refuses the write and the apply fails. The value is opaque, so do not parse it.
+- `id` (String) The UUID of the ownership. The provider generates it on create. Alerts that this ownership routes refer to the ownership by this id.
 
 <a id="nestedatt--selection"></a>
 ### Nested Schema for `selection`
 
 Optional:
 
-- `dataproduct_id` (String) All assets of one data product. Set the `id` of the `quality_data_product`. The data product must exist when the provider writes the ownership.
+- `dataproduct_id` (String) Selects all assets of one data product. Set it to the `id` of a `quality_data_product`. The data product must exist when the provider writes the ownership.
 
 Set exactly one of `query`, `dataproduct_id`.
-- `query` (Attributes) Assets matched by a query. Covers both a custom "asset group" and the "all assets" case (a match-all query). Unlike a data product definition (which must be a leaf), an ownership query MAY reference data products and domains — routing alerts for everything in a data product/domain is a first-class use.
+- `query` (Attributes) Selects assets with a query. Use it for a custom asset group, or for all assets with a match-all query. A data product definition cannot refer to data products or domains, but an ownership query can, so an ownership can route the alerts for everything in a data product or a domain.
 
 Set exactly one of `query`, `dataproduct_id`. (see [below for nested schema](#nestedatt--selection--query))
 
@@ -105,7 +101,7 @@ Set exactly one of `query`, `dataproduct_id`. (see [below for nested schema](#ne
 Optional:
 
 - `name` (String) Human-readable name of the asset group (shown as "Asset group name").
-- `resolver_ql` (String) WRITE (option A). The query in resolver query language.
+- `resolver_ql` (String) A ResolverQL query that selects the assets. The `resolver_ql` attribute of the `quality_entity`, `quality_entities`, `quality_folder` and `quality_connection` data sources fits here. The provider compares two queries by what they compile to, so the same query in another text form is no change.
 
 
 
@@ -117,7 +113,7 @@ Optional:
 - `allow_sql_test_audit_link` (Boolean) Include a link to the SQL test audit report in notifications.
 - `is_disabled` (Boolean) When true this ownership's alerts are turned off while the assignment itself stays in place.
 - `notify_upstream` (Boolean) Also alert on issues in the upstream dependencies of the covered assets.
-- `ongoing` (Attributes) How repeat notifications for a still-open issue are handled: no repeats (Disabled), a scheduled digest (Schedule — a daily digest in the app), or one on every failed run (Stream). Leave unset for no ongoing notifications. (see [below for nested schema](#nestedatt--alert--ongoing))
+- `ongoing` (Attributes) How to repeat notifications for an issue that stays open: `disabled` sends no repeats, `schedule` sends a scheduled digest (a daily digest in the app), and `stream` sends one on every failed run. If the configuration does not set it, the provider keeps the stored value. (see [below for nested schema](#nestedatt--alert--ongoing))
 - `severities` (List of String) Failure severities that fire an alert (Warning / Error / Fatal). Empty means no severity is selected and the ownership routes no failure alerts.
 
 Known values: `SEVERITY_WARN`, `SEVERITY_ERROR`, `SEVERITY_FATAL`.
@@ -150,7 +146,7 @@ Set exactly one of `disabled`, `stream`, `schedule`. (see [below for nested sche
 
 Required:
 
-- `cron` (String) Cron expression defining when ongoing alerts should be sent. Must be a valid cron expression (e.g., "0 9 * * MON" for every Monday at 9 AM).
+- `cron` (String) A cron expression that sets when the repeat notifications go out, for example `0 9 * * MON` for every Monday at 9 AM.
 
 
 <a id="nestedatt--alert--ongoing--stream"></a>
@@ -163,6 +159,6 @@ Import is supported using the following syntax:
 The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) can be used, for example:
 
 ```shell
-# Import an ownership with its id (a UUID).
+# Import an ownership by its id (a UUID).
 tofu import quality_ownership.finance_marts 3e9c6f41-5a7d-4f8e-b1a2-cd3e4f506172
 ```

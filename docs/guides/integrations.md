@@ -1,35 +1,36 @@
 ---
 page_title: "Integrations and their secrets"
 description: |-
-  Manage the connection of Coalesce Quality to a warehouse with `quality_integration`, rotate its secrets, and give its generated keys to the warehouse in the same apply.
+  Manage the connection from Coalesce Quality to a warehouse with `quality_integration`, rotate its secrets, and pass its generated keys to the warehouse in the same apply.
 ---
 
 # Integrations and their secrets
 
-`quality_integration` manages the connection of Coalesce Quality to a warehouse, a database or dbt
-Cloud. Set exactly one type in `config`, for example `snowflake`, `bigquery` or `postgres`. A change of
-the type replaces the integration.
+`quality_integration` manages the connection from Coalesce Quality to a warehouse, a database or dbt
+Cloud. Set exactly one type in `config`, for example `snowflake`, `bigquery` or `postgres`. Changing
+the type forces replacement of the integration.
 
-The API does not connect to the warehouse when it writes an integration. A wrong host or key shows
-after the apply, in the health of the integration in the app.
+The API does not connect to the warehouse when it saves an integration. A wrong host or key therefore
+shows up only after the apply, in the integration's health in the app.
 
 ## Secrets
 
-Each secret is a write-only attribute `<field>_wo`, for example `password_wo`, with a number
-`<field>_wo_version`. Write-only attributes need OpenTofu 1.11 or later, or Terraform 1.11 or later.
+Each secret is a write-only argument named `<field>_wo`, for example `password_wo`, paired with a
+`<field>_wo_version` number. Write-only arguments need OpenTofu 1.11 or later, or Terraform 1.11 or
+later.
 
-- OpenTofu does not keep a write-only value in the state or in the plan.
-- The provider sends each set secret when it creates the integration.
+- OpenTofu does not store a write-only value in the state or the plan.
+- When the provider creates the integration, it sends every secret that is set.
 - On an update, the provider sends a secret only if its `<field>_wo_version` changed. Otherwise the API
   keeps the stored secret.
-- The provider cannot see a secret that a person changes in the app. To send the configured secret
+- The provider cannot see a secret that someone changes in the app. To send the configured secret
   again, change its `<field>_wo_version`.
 
 To rotate a secret:
 
-1. Set the new secret, for example in a variable or from a vault data source.
+1. Set the new secret, for example from a variable or a vault data source.
 2. Increase its `<field>_wo_version`.
-3. Run `tofu apply`. The plan shows only the change of the version.
+3. Run `tofu apply`. The plan shows only the version change.
 
 ```terraform
 variable "dbt_cloud_token" {
@@ -37,8 +38,8 @@ variable "dbt_cloud_token" {
   sensitive = true
 }
 
-# To rotate the token: set the new token in the variable, then increase
-# token_wo_version. The plan shows only the change of the version.
+# To rotate the token, set the new token in the variable and increase
+# token_wo_version. The plan shows only the version change.
 resource "quality_integration" "dbt_cloud" {
   title = "dbt-cloud"
   config = {
@@ -52,29 +53,31 @@ resource "quality_integration" "dbt_cloud" {
 }
 ```
 
-## Attributes that the configuration does not set
+## Attributes not set in the configuration
 
-The API keeps the stored value of an attribute that an update does not send. It does not clear a
-value for an empty string or an empty list either. So if the configuration does not set an
-attribute of `config`, the integration keeps the stored value, and the plan shows no change. To clear
+When an update does not send an attribute, the API keeps its stored value. The API also does not clear a
+value when it receives an empty string or an empty list. As a result, if your configuration does not set
+an attribute of `config`, the integration keeps the stored value and the plan shows no change. To clear
 a value, change it in the app.
 
 ## A Snowflake key pair in one apply
 
-If `key_pair` is set with no keys, Coalesce Quality makes the key pair and keeps the private key. The
-public key is in `config.snowflake.key_pair.public_key`. Give it to the Snowflake user that Coalesce
-Quality signs in as. The key is base64 with no PEM header and footer, as Snowflake takes it.
+If you set `key_pair` without any keys, Coalesce Quality generates the key pair and keeps the private
+key. The public key is available in `config.snowflake.key_pair.public_key`. Assign it to the Snowflake
+user that Coalesce Quality signs in as. The key is base64 without the PEM header and footer, which is
+the format Snowflake expects.
 
 ```terraform
 locals {
-  # The integration and the Snowflake user use the same name. A reference from
-  # one to the other would make a cycle.
+  # The integration and the Snowflake user share this name. Referencing one
+  # from the other would create a dependency cycle.
   quality_user = "COALESCE_QUALITY"
   public_key   = quality_integration.snowflake.config.snowflake.key_pair.public_key
 }
 
-# A key_pair with no keys: Coalesce Quality makes the key pair. The public key
-# is in config.snowflake.key_pair.public_key, and in outputs after the create.
+# An empty key_pair tells Coalesce Quality to generate the key pair. After
+# create, the public key is available in config.snowflake.key_pair.public_key
+# and in outputs.
 resource "quality_integration" "snowflake" {
   title = "snowflake-prod"
   config = {
@@ -89,7 +92,8 @@ resource "quality_integration" "snowflake" {
   }
 }
 
-# The public key is base64 with no PEM header and footer, as Snowflake takes it.
+# The public key is base64 without the PEM header and footer, which is the
+# format Snowflake expects.
 resource "snowflake_service_user" "quality" {
   name           = local.quality_user
   default_role   = "COALESCE_QUALITY_ROLE"
@@ -97,15 +101,15 @@ resource "snowflake_service_user" "quality" {
 }
 ```
 
-## BigQuery with no key
+## BigQuery without a key
 
-With `BIGQUERY_AUTHENTICATION_IMPERSONATION`, the workspace service account of Coalesce Quality
-impersonates a service account in your project. Its email is in
-`outputs.bigquery.service_account_email` after the create. Give it the role
-`roles/iam.serviceAccountTokenCreator` on your service account.
+With `BIGQUERY_AUTHENTICATION_IMPERSONATION`, the Coalesce Quality service account of your workspace
+impersonates a service account in your project. After the create, its email is available in
+`outputs.bigquery.service_account_email`. Grant it the `roles/iam.serviceAccountTokenCreator` role on
+your service account.
 
 ```terraform
-# The service account in your project that has the Coalesce Quality
+# The service account in your project that holds the Coalesce Quality
 # Monitoring role.
 resource "google_service_account" "quality" {
   project      = "analytics-prod"
@@ -113,8 +117,8 @@ resource "google_service_account" "quality" {
   display_name = "Coalesce Quality"
 }
 
-# No key: the workspace service account of Coalesce Quality impersonates your
-# service account.
+# No key is needed. The Coalesce Quality workspace service account
+# impersonates your service account.
 resource "quality_integration" "bigquery" {
   title = "bigquery-prod"
   config = {
@@ -127,7 +131,8 @@ resource "quality_integration" "bigquery" {
   }
 }
 
-# The workspace service account can make tokens for your service account.
+# Allow the workspace service account to create tokens for your service
+# account.
 resource "google_service_account_iam_member" "quality" {
   service_account_id = google_service_account.quality.name
   role               = "roles/iam.serviceAccountTokenCreator"
@@ -135,11 +140,11 @@ resource "google_service_account_iam_member" "quality" {
 }
 ```
 
-The API gives `outputs` only in the response of a create, and of an update that changes the
-authentication. A read does not give them, so the state keeps them. After an import, `outputs` is empty
-until an apply changes the authentication.
+The API returns `outputs` only in the response to a create, or to an update that changes the
+authentication. A read does not return them, so the provider keeps them in the state. After an import,
+`outputs` stays empty until an apply changes the authentication.
 
 ## Import
 
-Import an integration with its `id`. The import cannot read the secrets. Set each secret and its
+Import an integration by its `id`. The import cannot read the secrets, so set each secret and its
 `<field>_wo_version` in the configuration. The first apply after the import sends them.

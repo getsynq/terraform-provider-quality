@@ -48,9 +48,12 @@ func (r *ownershipResource) Metadata(_ context.Context, req resource.MetadataReq
 
 func (r *ownershipResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = common.WithNamespacePlan(gen.Schema())
-	resp.Schema.Description += "\n\nImport an ownership with its `id`. The provider does not import or change " +
-		"an ownership whose owner another tool manages. If the configuration does not set an `alert` field, " +
-		"the provider keeps the stored value, so a change in the app shows no change in the plan."
+	resp.Schema.Description = "An ownership assigns a set of assets to an owner and sets how the alerts about " +
+		"those assets reach the owner. In the app, ownerships show as the \"Owned assets\" of an owner. " +
+		"An owner can have many ownerships. Deleting the owner deletes all of its ownerships.\n\n" +
+		"To import an ownership, use its `id`. The provider does not import or change an ownership whose owner " +
+		"another tool manages. If the configuration does not set an `alert` field, the provider keeps the stored " +
+		"value, so a change made in the app does not show up as drift in the plan."
 }
 
 func (r *ownershipResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {

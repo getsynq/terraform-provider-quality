@@ -44,7 +44,7 @@ func Schema() schema.Schema {
 				Required:    true,
 			},
 			"fqn": schema.StringAttribute{
-				Description:   "User-provided fully qualified name for the alert config. This is a unique identifier that users can specify to reference the alert.",
+				Description:   "A unique name that you choose for the alert. It identifies the alert and is its `id` in the state. Changing it forces replacement.",
 				Required:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
@@ -70,21 +70,21 @@ func Schema() schema.Schema {
 				Attributes:  IncidentLifecycleAlertAttributes(),
 			},
 			"config_namespace": schema.StringAttribute{
-				Description: "The config namespace of the tool that manages this alert. A write with a namespace adopts an alert with no namespace. An empty string is a configuration-as-code deploy that declares no namespace.",
+				Description: "The config namespace of the tool that manages this alert. A write that sets a namespace adopts an alert that has none. An empty value means a configuration-as-code deploy that declares no namespace.",
 				Computed:    true,
 			},
 			"is_disabled": schema.BoolAttribute{
-				Description:   "Whether the alert config is currently disabled.",
+				Description:   "If true, the alert sends no notifications. If the configuration does not set it, the provider keeps the stored value, so people can pause the alert in the app.",
 				Optional:      true,
 				Computed:      true,
 				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 			},
 			"etag": schema.StringAttribute{
-				Description: "Output-only opaque tag, changed by every write. Pass it back as `etag` on a write to guard against overwriting a concurrent change.",
+				Description: "The version tag of the object at the last read. The provider sends it with each update and delete. If someone changed the object since that read, the API refuses the write and the apply fails. The value is opaque, so do not parse it.",
 				Computed:    true,
 			},
 			"id": schema.StringAttribute{
-				Description:   "The `fqn` of the alert. The API makes the UUID of an alert, so the provider uses the `fqn` as the id.",
+				Description:   "The `fqn` of the alert. The API generates the UUID of an alert, so the provider uses the `fqn` as the id.",
 				Computed:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
@@ -501,7 +501,7 @@ func AlertTemplateObjectFromProto(ctx context.Context, msg *templatesv2.AlertTem
 func TriggerAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"resolver_ql": schema.StringAttribute{
-			Description: "ResolverQL selection string, a more expressive alternative to `query` for selections it cannot express (e.g. lineage walks, column predicates). When set on write it takes precedence and `query` is ignored. On read it is echoed back verbatim for alerts authored via ResolverQL and empty for structured alerts, so writing a read response back unchanged preserves the authored form. See `rendered_resolver_ql` for the ResolverQL form of a structured alert.",
+			Description: "A ResolverQL query that selects the assets that can fire this alert. It can express lineage walks and column predicates. The provider compares two queries by what they compile to, so the same query in another text form is no change.",
 			Required:    true,
 			CustomType:  common.ResolverQLType{},
 		},
@@ -723,7 +723,7 @@ func EmailTargetObjectFromProto(ctx context.Context, msg *alertsv2.EmailTarget) 
 func OwnerTargetAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"owner_path": schema.StringAttribute{
-			Description: "The owner to notify: the `entity_id` of the `quality_owner`, in the form `owner-<uuid>`. The alert goes to the contacts of that owner.",
+			Description: "The owner to notify, as the `entity_id` of a `quality_owner` (`owner-<uuid>`). The alert goes to the contacts of that owner.",
 			Required:    true,
 		},
 	}
@@ -1205,7 +1205,7 @@ func OngoingAlertsStrategyStreamObjectFromProto(ctx context.Context, msg *alerts
 func OngoingAlertsStrategyScheduleAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"cron": schema.StringAttribute{
-			Description: "Cron expression defining when ongoing alerts should be sent. Must be a valid cron expression (e.g., \"0 9 * * MON\" for every Monday at 9 AM).",
+			Description: "A cron expression that sets when the repeat notifications go out, for example `0 9 * * MON` for every Monday at 9 AM.",
 			Required:    true,
 		},
 	}
@@ -1788,7 +1788,7 @@ func EmailCustomizationOptionsObjectFromProto(ctx context.Context, msg *alertsv2
 func IssueAlertSettingsAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"severities": schema.ListAttribute{
-			Description: "The severity levels that should trigger this alert.\n\nKnown values: `SEVERITY_WARN`, `SEVERITY_ERROR`, `SEVERITY_FATAL`.",
+			Description: "The issue severities that fire this alert.\n\nKnown values: `SEVERITY_WARN`, `SEVERITY_ERROR`, `SEVERITY_FATAL`.",
 			Required:    true,
 			ElementType: types.StringType,
 		},
@@ -1950,7 +1950,7 @@ func IssueAlertSettingsObjectFromProto(ctx context.Context, msg *alertsv2.IssueA
 func OwnerAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"owner_path": schema.StringAttribute{
-			Description: "The owner of this alert: the `entity_id` of the `quality_owner`, in the form `owner-<uuid>`.",
+			Description: "The owner of this alert, as the `entity_id` of a `quality_owner` (`owner-<uuid>`).",
 			Required:    true,
 		},
 	}

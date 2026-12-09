@@ -1,17 +1,16 @@
-# Find a table by its name as SQL writes it. The id is the opaque entity id
-# of the table.
+# Look up a table by its SQL name. The id is the opaque entity id of the table.
 data "quality_entity" "orders" {
   sql_fqn = "analytics.finance.orders"
 }
 
-# If tables of more than one integration have the same name, select the
-# integration or the data platform.
+# If tables in more than one integration have the same name, narrow the lookup
+# by integration or data platform.
 data "quality_entity" "orders_prod" {
   sql_fqn            = "analytics.finance.orders"
   data_platform_type = "DATA_PLATFORM_TYPE_SNOWFLAKE"
 }
 
-# Find a table by its database coordinates.
+# Look up a table by its database coordinates.
 data "quality_entity" "customers" {
   snowflake_table = {
     account  = "acme"
@@ -21,7 +20,7 @@ data "quality_entity" "customers" {
   }
 }
 
-# Find a dbt model by its node.
+# Look up a dbt model by its node.
 data "quality_entity" "orders_model" {
   dbt_core_node = {
     integration_id = "shop"
@@ -29,7 +28,7 @@ data "quality_entity" "orders_model" {
   }
 }
 
-# Pin the tables in a data product with their entity ids.
+# Pin the tables to a data product by their entity ids.
 resource "quality_data_product" "finance" {
   title = "Finance reporting"
   definition = {
@@ -40,8 +39,8 @@ resource "quality_data_product" "finance" {
   }
 }
 
-# The asset belongs to an owner. Prefer a folder if a folder holds the same
-# assets: see quality_folder.
+# Assign the asset to an owner. If a folder holds the same assets, use the
+# folder instead (see quality_folder).
 resource "quality_owner" "orders" {
   title = "Orders"
   contacts = [

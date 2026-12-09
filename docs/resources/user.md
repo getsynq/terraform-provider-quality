@@ -3,18 +3,18 @@
 page_title: "quality_user Resource - quality"
 subcategory: ""
 description: |-
-  A member of the Coalesce Quality workspace and the roles of the member. If the email has no user, the create makes the user. No invitation email is sent. The destroy removes each role, and the last role removes the user from the workspace. The user account stays. The API client must be an Admin of the workspace. The API refuses a change of the roles of the API client itself. Import a member with its email.
+  A member of the Coalesce Quality workspace, with its roles. If no user has the email, the create adds one without sending an invitation email. Destroying the resource removes each role, and removing the last role removes the user from the workspace. The user account itself stays. The API client must be an Admin of the workspace, and the API refuses to change the roles of the API client itself. To import a member, use its email.
 ---
 
 # quality_user (Resource)
 
-A member of the Coalesce Quality workspace and the roles of the member. If the email has no user, the create makes the user. No invitation email is sent. The destroy removes each role, and the last role removes the user from the workspace. The user account stays. The API client must be an Admin of the workspace. The API refuses a change of the roles of the API client itself. Import a member with its email.
+A member of the Coalesce Quality workspace, with its roles. If no user has the email, the create adds one without sending an invitation email. Destroying the resource removes each role, and removing the last role removes the user from the workspace. The user account itself stays. The API client must be an Admin of the workspace, and the API refuses to change the roles of the API client itself. To import a member, use its email.
 
 ## Example Usage
 
 ```terraform
-# A member of the workspace with two roles. If the email has no user, the
-# create makes the user. No invitation email is sent.
+# A workspace member with two roles. If no user has this email, create adds the
+# user. No invitation email is sent.
 resource "quality_user" "alice" {
   email = "alice@example.com"
   roles = ["USER_ROLE_DEVELOPER", "USER_ROLE_ANALYST"]
@@ -26,15 +26,15 @@ resource "quality_user" "alice" {
 
 ### Required
 
-- `email` (String) The email of the user. If the email has no user, the create makes one. A change of the email replaces the resource. A change of the letter case only does not.
-- `roles` (Set of String) The full set of roles of the user in the workspace. Known values: `USER_ROLE_ADMIN`, `USER_ROLE_DEVELOPER`, `USER_ROLE_ANALYST`, `USER_ROLE_BUSINESS_USER`. A role that a person adds in the app shows as a change in the next plan.
+- `email` (String) The email of the user. If no user has this email, the create adds one. Changing the email forces replacement, unless only the letter case changes.
+- `roles` (Set of String) The complete set of roles of the user in the workspace. Known values: `USER_ROLE_ADMIN`, `USER_ROLE_DEVELOPER`, `USER_ROLE_ANALYST`, `USER_ROLE_BUSINESS_USER`. A role that someone adds in the app shows up as drift in the next plan.
 
 ### Read-Only
 
-- `first_name` (String) The first name of the user. The provider does not set it, as the API sets a name only on a user that it creates.
+- `first_name` (String) The first name of the user. The provider does not set it, because the API sets a name only on a user that the API itself creates.
 - `id` (String) The UUID of the user.
-- `last_name` (String) The last name of the user. The provider does not set it, as the API sets a name only on a user that it creates.
-- `status` (String) How far the user is in joining the workspace. Known values: `USER_STATUS_ACTIVE`, `USER_STATUS_INVITED`, `USER_STATUS_SETUP_PENDING`, `USER_STATUS_SETUP_FAILED`. A user that the create adds has the status `USER_STATUS_SETUP_PENDING` for some minutes. The provider does not wait for it.
+- `last_name` (String) The last name of the user. The provider does not set it, because the API sets a name only on a user that the API itself creates.
+- `status` (String) How far the user has got in joining the workspace. Known values: `USER_STATUS_ACTIVE`, `USER_STATUS_INVITED`, `USER_STATUS_SETUP_PENDING`, `USER_STATUS_SETUP_FAILED`. A user that the create adds stays in `USER_STATUS_SETUP_PENDING` for a few minutes. The provider does not wait for it.
 
 ## Import
 
@@ -43,6 +43,6 @@ Import is supported using the following syntax:
 The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) can be used, for example:
 
 ```shell
-# Import a member with its email.
+# Import a workspace member by email.
 tofu import quality_user.alice alice@example.com
 ```

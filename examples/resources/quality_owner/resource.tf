@@ -1,5 +1,5 @@
-# An owner with a Slack channel and one user as contacts. An alert about the
-# assets of the owner goes to each contact.
+# An owner with a Slack channel and one user as contacts. Alerts about the
+# owner's assets go to both contacts.
 data "quality_user" "alice" {
   email = "alice@example.com"
 }

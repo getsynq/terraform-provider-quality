@@ -42,16 +42,17 @@ func (r *integrationResource) Metadata(_ context.Context, req resource.MetadataR
 
 func (r *integrationResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = gen.Schema()
-	resp.Schema.Description += "\n\n" +
-		"Set exactly one type in `config`. A change of the type replaces the integration.\n\n" +
-		"Each secret is a write-only attribute `<field>_wo` with a number `<field>_wo_version`. " +
-		"The state and the plan do not keep the secret. The provider sends a secret on create, and on an update " +
-		"only if its `<field>_wo_version` changed. To rotate a secret, set the new value and change the version. " +
-		"Write-only attributes need OpenTofu 1.11 or Terraform 1.11.\n\n" +
+	resp.Schema.Description = "An integration connects Coalesce Quality to one of your data systems: " +
+		"a data warehouse, a database or a transformation tool.\n\n" +
+		"Set exactly one type in `config`. Changing the type forces replacement.\n\n" +
+		"Each secret is a write-only argument `<field>_wo` with a version number `<field>_wo_version`. " +
+		"OpenTofu does not keep the secret in the state or the plan. The provider sends a secret on create, and " +
+		"on update only when its `<field>_wo_version` changed. To rotate a secret, set the new value and change " +
+		"the version. Write-only arguments need OpenTofu 1.11 or Terraform 1.11.\n\n" +
 		"If the configuration does not set an attribute of `config`, the integration keeps the stored value. " +
 		"The API does not clear a stored value when an update omits it, so remove the value in the app.\n\n" +
-		"Import an integration with its `id`. The import cannot read the secrets, so the first apply after the " +
-		"import sends each configured secret."
+		"To import an integration, use its `id`. The import cannot read the secrets, so the first apply after " +
+		"the import sends each configured secret."
 }
 
 func (r *integrationResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {

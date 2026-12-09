@@ -1,4 +1,4 @@
-# All the assets of one connection, by the title of the connection.
+# Every asset of one connection, looked up by the connection title.
 data "quality_connection" "snowflake_prod" {
   title = "Snowflake production"
 }
@@ -13,7 +13,7 @@ resource "quality_ownership" "snowflake_prod" {
   }
 }
 
-# Only the views of the connection.
+# Only the views in the connection.
 resource "quality_ownership" "snowflake_prod_views" {
   owner_id = quality_owner.data_platform.id
   selection = {

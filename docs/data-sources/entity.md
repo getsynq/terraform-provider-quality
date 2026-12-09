@@ -3,33 +3,32 @@
 page_title: "quality_entity Data Source - quality"
 subcategory: ""
 description: |-
-  Resolves the coordinates of an asset to its opaque entity id. An asset is a table, a dbt model, a dashboard and so on. Set exactly one identifier: sql_fqn or one of the identifier attributes. If the asset does not exist, the read fails.
-  To select the asset in a quality_ownership or a quality_data_product, use resolver_ql. Select a single asset only if no folder or connection selects the same assets: see quality_folder and quality_connection.
+  Looks up an asset by its coordinates and returns its opaque entity id. An asset is a table, a dbt model, a dashboard and so on. Set exactly one identifier: sql_fqn or one of the identifier attributes. The read fails if the asset does not exist.
+  To select the asset in a quality_ownership or a quality_data_product, use resolver_ql. Select a single asset only if no folder or connection already selects the same assets. See quality_folder and quality_connection.
 ---
 
 # quality_entity (Data Source)
 
-Resolves the coordinates of an asset to its opaque entity id. An asset is a table, a dbt model, a dashboard and so on. Set exactly one identifier: `sql_fqn` or one of the identifier attributes. If the asset does not exist, the read fails.
+Looks up an asset by its coordinates and returns its opaque entity id. An asset is a table, a dbt model, a dashboard and so on. Set exactly one identifier: `sql_fqn` or one of the identifier attributes. The read fails if the asset does not exist.
 
-To select the asset in a `quality_ownership` or a `quality_data_product`, use `resolver_ql`. Select a single asset only if no folder or connection selects the same assets: see `quality_folder` and `quality_connection`.
+To select the asset in a `quality_ownership` or a `quality_data_product`, use `resolver_ql`. Select a single asset only if no folder or connection already selects the same assets. See `quality_folder` and `quality_connection`.
 
 ## Example Usage
 
 ```terraform
-# Find a table by its name as SQL writes it. The id is the opaque entity id
-# of the table.
+# Look up a table by its SQL name. The id is the opaque entity id of the table.
 data "quality_entity" "orders" {
   sql_fqn = "analytics.finance.orders"
 }
 
-# If tables of more than one integration have the same name, select the
-# integration or the data platform.
+# If tables in more than one integration have the same name, narrow the lookup
+# by integration or data platform.
 data "quality_entity" "orders_prod" {
   sql_fqn            = "analytics.finance.orders"
   data_platform_type = "DATA_PLATFORM_TYPE_SNOWFLAKE"
 }
 
-# Find a table by its database coordinates.
+# Look up a table by its database coordinates.
 data "quality_entity" "customers" {
   snowflake_table = {
     account  = "acme"
@@ -39,7 +38,7 @@ data "quality_entity" "customers" {
   }
 }
 
-# Find a dbt model by its node.
+# Look up a dbt model by its node.
 data "quality_entity" "orders_model" {
   dbt_core_node = {
     integration_id = "shop"
@@ -47,7 +46,7 @@ data "quality_entity" "orders_model" {
   }
 }
 
-# Pin the tables in a data product with their entity ids.
+# Pin the tables to a data product by their entity ids.
 resource "quality_data_product" "finance" {
   title = "Finance reporting"
   definition = {
@@ -58,8 +57,8 @@ resource "quality_data_product" "finance" {
   }
 }
 
-# The asset belongs to an owner. Prefer a folder if a folder holds the same
-# assets: see quality_folder.
+# Assign the asset to an owner. If a folder holds the same assets, use the
+# folder instead (see quality_folder).
 resource "quality_owner" "orders" {
   title = "Orders"
   contacts = [
@@ -83,38 +82,38 @@ resource "quality_ownership" "orders" {
 
 ### Optional
 
-- `airflow_dag` (Attributes) An Airflow DAG. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--airflow_dag))
-- `airflow_task` (Attributes) An Airflow task in a DAG. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--airflow_task))
-- `athena_table` (Attributes) An Amazon Athena (Glue) table or view. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--athena_table))
-- `bigquery_table` (Attributes) A BigQuery table. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--bigquery_table))
-- `clickhouse_table` (Attributes) A ClickHouse table. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--clickhouse_table))
-- `connection_id` (String) The id of the integration of the table. Set it only with `sql_fqn`, if tables of more than one integration have the same name. If the configuration does not set it, the data source gives the id of the integration of the asset. It is null if the asset is not a table or a view.
-- `custom` (Attributes) A custom asset. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--custom))
-- `data_platform_type` (String) The data platform of the table. Set it only with `sql_fqn`, if tables of more than one data platform have the same name.
+- `airflow_dag` (Attributes) An Airflow DAG. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--airflow_dag))
+- `airflow_task` (Attributes) An Airflow task in a DAG. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--airflow_task))
+- `athena_table` (Attributes) An Amazon Athena (Glue) table or view. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--athena_table))
+- `bigquery_table` (Attributes) A BigQuery table. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--bigquery_table))
+- `clickhouse_table` (Attributes) A ClickHouse table. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--clickhouse_table))
+- `connection_id` (String) The id of the integration of the table. Set it only together with `sql_fqn`, if tables in more than one integration have the same name. If the configuration does not set it, the data source returns the id of the integration of the asset. It is null if the asset is not a table or a view.
+- `custom` (Attributes) A custom asset. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--custom))
+- `data_platform_type` (String) The data platform of the table. Set it only together with `sql_fqn`, if tables on more than one data platform have the same name.
 
 Known values: `DATA_PLATFORM_TYPE_BIGQUERY`, `DATA_PLATFORM_TYPE_LOOKER`, `DATA_PLATFORM_TYPE_DBT`, `DATA_PLATFORM_TYPE_DBT_CLOUD`, `DATA_PLATFORM_TYPE_DBT_SELF_HOSTED`, `DATA_PLATFORM_TYPE_SNOWFLAKE`, `DATA_PLATFORM_TYPE_GCP`, `DATA_PLATFORM_TYPE_GIT`, `DATA_PLATFORM_TYPE_GITHUB`, `DATA_PLATFORM_TYPE_REDSHIFT`, `DATA_PLATFORM_TYPE_TABLEAU`, `DATA_PLATFORM_TYPE_AIRFLOW`, `DATA_PLATFORM_TYPE_CLICKHOUSE`, `DATA_PLATFORM_TYPE_POSTGRES`, `DATA_PLATFORM_TYPE_MYSQL`, `DATA_PLATFORM_TYPE_DATABRICKS`, `DATA_PLATFORM_TYPE_SQLMESH`, `DATA_PLATFORM_TYPE_DUCKDB`, `DATA_PLATFORM_TYPE_TRINO`, `DATA_PLATFORM_TYPE_ATLAN`, `DATA_PLATFORM_TYPE_COALESCE`, `DATA_PLATFORM_TYPE_CASTORDOC`, `DATA_PLATFORM_TYPE_FIVETRAN`, `DATA_PLATFORM_TYPE_DAGSTER`, `DATA_PLATFORM_TYPE_AIRBYTE`, `DATA_PLATFORM_TYPE_STITCH`, `DATA_PLATFORM_TYPE_SNOWPLOW`, `DATA_PLATFORM_TYPE_POWERBI`, `DATA_PLATFORM_TYPE_THOUGHTSPOT`, `DATA_PLATFORM_TYPE_SIGMA`, `DATA_PLATFORM_TYPE_DOMO`, `DATA_PLATFORM_TYPE_MSSQL`, `DATA_PLATFORM_TYPE_ORACLE`, `DATA_PLATFORM_TYPE_ATHENA`, `DATA_PLATFORM_TYPE_FABRIC`, `DATA_PLATFORM_TYPE_DB2`, `DATA_PLATFORM_TYPE_LOOKER_STUDIO`, `DATA_PLATFORM_TYPE_HEX`, `DATA_PLATFORM_TYPE_OMNI`, `DATA_PLATFORM_TYPE_METABASE`, `DATA_PLATFORM_TYPE_GOOGLE_SHEETS`, `DATA_PLATFORM_TYPE_GRAFANA`, `DATA_PLATFORM_TYPE_STREAMLIT`, `DATA_PLATFORM_TYPE_ASTRATO`, `DATA_PLATFORM_TYPE_SNOWFLAKE_CORTEX`, `DATA_PLATFORM_TYPE_SNOWFLAKE_INTELLIGENCE`, `DATA_PLATFORM_TYPE_CUBE`, `DATA_PLATFORM_TYPE_CENSUS`, `DATA_PLATFORM_TYPE_HIGHTOUCH`, `DATA_PLATFORM_TYPE_WORKATO`, `DATA_PLATFORM_TYPE_ESTUARY`, `DATA_PLATFORM_TYPE_DLT`, `DATA_PLATFORM_TYPE_TERRAFORM`, `DATA_PLATFORM_TYPE_HEVO`, `DATA_PLATFORM_TYPE_DATASTREAM`, `DATA_PLATFORM_TYPE_QLIK`, `DATA_PLATFORM_TYPE_SALESFORCE`.
-- `databricks_table` (Attributes) A Databricks table or view. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--databricks_table))
-- `db2_table` (Attributes) An IBM Db2 LUW table or view. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--db2_table))
-- `dbt_cloud_node` (Attributes) A node of a dbt Cloud project, for example a model or a test. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--dbt_cloud_node))
-- `dbt_core_node` (Attributes) A node of a dbt Core project, for example a model or a test. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--dbt_core_node))
-- `external_id` (Attributes) An asset by the name that another system gives it. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--external_id))
-- `fabric_table` (Attributes) A Microsoft Fabric table or view. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--fabric_table))
-- `mssql_table` (Attributes) A SQL Server table or view. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--mssql_table))
-- `mysql_table` (Attributes) A MySQL table. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--mysql_table))
-- `oracle_table` (Attributes) An Oracle table or view. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--oracle_table))
-- `postgres_table` (Attributes) A Postgres table. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--postgres_table))
-- `redshift_table` (Attributes) A Redshift table. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--redshift_table))
-- `snowflake_table` (Attributes) A Snowflake table. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--snowflake_table))
-- `sql_fqn` (String) The name of a table or view as SQL writes it, for example `analytics.finance.orders`. The server finds the tables of all the integrations with this name.
-- `sql_mesh_model` (Attributes) A SQLMesh model. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--sql_mesh_model))
-- `trino_table` (Attributes) A Trino table or view. Set `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--trino_table))
+- `databricks_table` (Attributes) A Databricks table or view. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--databricks_table))
+- `db2_table` (Attributes) An IBM Db2 LUW table or view. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--db2_table))
+- `dbt_cloud_node` (Attributes) A node of a dbt Cloud project, for example a model or a test. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--dbt_cloud_node))
+- `dbt_core_node` (Attributes) A node of a dbt Core project, for example a model or a test. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--dbt_core_node))
+- `external_id` (Attributes) An asset by the name that another system gives it. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--external_id))
+- `fabric_table` (Attributes) A Microsoft Fabric table or view. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--fabric_table))
+- `mssql_table` (Attributes) A SQL Server table or view. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--mssql_table))
+- `mysql_table` (Attributes) A MySQL table. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--mysql_table))
+- `oracle_table` (Attributes) An Oracle table or view. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--oracle_table))
+- `postgres_table` (Attributes) A Postgres table. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--postgres_table))
+- `redshift_table` (Attributes) A Redshift table. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--redshift_table))
+- `snowflake_table` (Attributes) A Snowflake table. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--snowflake_table))
+- `sql_fqn` (String) The SQL name of a table or view, for example `analytics.finance.orders`. The server looks for tables with this name in every integration.
+- `sql_mesh_model` (Attributes) A SQLMesh model. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--sql_mesh_model))
+- `trino_table` (Attributes) A Trino table or view. Set either `sql_fqn` or one identifier attribute. (see [below for nested schema](#nestedatt--trino_table))
 
 ### Read-Only
 
-- `id` (String) The opaque entity id of the asset. Give it to an attribute that takes an entity id, for example a part of a `quality_data_product`. Do not construct, parse or change it.
-- `identity_entity_ids` (List of String) The opaque entity ids of all the assets in the identity group of the asset, the asset included. For example, a dbt model and its table are in one identity group.
-- `name` (String) The name of the asset, as the app shows it.
-- `resolver_ql` (String) A ResolverQL text that selects the asset. Give it to the `resolver_ql` of a `quality_ownership` or of a data product part.
+- `id` (String) The opaque entity id of the asset. Use it in an argument that takes an entity id, for example a part of a `quality_data_product`. Never build, parse or change it yourself.
+- `identity_entity_ids` (List of String) The opaque entity ids of every asset in the identity group of the asset, including the asset itself. For example, a dbt model and its table are in one identity group.
+- `name` (String) The name of the asset as the app shows it.
+- `resolver_ql` (String) A ResolverQL query that selects the asset. Use it as the `resolver_ql` of a `quality_ownership` or of a data product part.
 - `type` (String) The type of the asset, for example `ENTITY_TYPE_SNOWFLAKE_TABLE`.
 
 Known values: `ENTITY_TYPE_BQ_TABLE`, `ENTITY_TYPE_BQ_VIEW`, `ENTITY_TYPE_BQ_PROCEDURE`, `ENTITY_TYPE_BQ_FUNCTION`, `ENTITY_TYPE_LOOKER_LOOK`, `ENTITY_TYPE_LOOKER_EXPLORE`, `ENTITY_TYPE_LOOKER_VIEW`, `ENTITY_TYPE_LOOKER_DASHBOARD`, `ENTITY_TYPE_LOOKER_INSTANCE`, `ENTITY_TYPE_DBT_MODEL`, `ENTITY_TYPE_DBT_TEST`, `ENTITY_TYPE_DBT_SOURCE`, `ENTITY_TYPE_DBT_PROJECT`, `ENTITY_TYPE_DBT_METRIC`, `ENTITY_TYPE_DBT_SNAPSHOT`, `ENTITY_TYPE_DBT_SEED`, `ENTITY_TYPE_DBT_ANALYSIS`, `ENTITY_TYPE_DBT_EXPOSURE`, `ENTITY_TYPE_DBT_GROUP`, `ENTITY_TYPE_DBT_SEMANTIC_MODEL`, `ENTITY_TYPE_DBT_CLOUD_PROJECT`, `ENTITY_TYPE_DBT_CLOUD_JOB`, `ENTITY_TYPE_SNOWFLAKE_TABLE`, `ENTITY_TYPE_SNOWFLAKE_VIEW`, `ENTITY_TYPE_SNOWFLAKE_STREAM`, `ENTITY_TYPE_SNOWFLAKE_DYNAMIC_TABLE`, `ENTITY_TYPE_SNOWFLAKE_TASK`, `ENTITY_TYPE_SNOWFLAKE_EXTERNAL_TABLE`, `ENTITY_TYPE_SNOWFLAKE_MATERIALIZED_VIEW`, `ENTITY_TYPE_SNOWFLAKE_PROCEDURE`, `ENTITY_TYPE_SNOWFLAKE_FUNCTION`, `ENTITY_TYPE_SNOWFLAKE_SEMANTIC_VIEW`, `ENTITY_TYPE_SNOWFLAKE_STAGE`, `ENTITY_TYPE_SNOWFLAKE_STREAMLIT`, `ENTITY_TYPE_SNOWFLAKE_NOTEBOOK`, `ENTITY_TYPE_SNOWFLAKE_WAREHOUSE`, `ENTITY_TYPE_SNOWFLAKE_PIPE`, `ENTITY_TYPE_SNOWFLAKE_CORTEX_SEARCH_SERVICE`, `ENTITY_TYPE_SNOWFLAKE_DATA_METRIC_FUNCTION`, `ENTITY_TYPE_REDSHIFT_TABLE`, `ENTITY_TYPE_REDSHIFT_VIEW`, `ENTITY_TYPE_REDSHIFT_PROCEDURE`, `ENTITY_TYPE_REDSHIFT_FUNCTION`, `ENTITY_TYPE_TABLEAU_EMBEDDED`, `ENTITY_TYPE_TABLEAU_PUBLISHED`, `ENTITY_TYPE_TABLEAU_CUSTOM_SQL`, `ENTITY_TYPE_TABLEAU_TABLE`, `ENTITY_TYPE_TABLEAU_SHEET`, `ENTITY_TYPE_TABLEAU_DASHBOARD`, `ENTITY_TYPE_TABLEAU_WORKBOOK`, `ENTITY_TYPE_TABLEAU_SITE`, `ENTITY_TYPE_AIRFLOW_DAG`, `ENTITY_TYPE_AIRFLOW_TASK`, `ENTITY_TYPE_CLICKHOUSE_TABLE`, `ENTITY_TYPE_CLICKHOUSE_VIEW`, `ENTITY_TYPE_ANOMALY_MONITOR`, `ENTITY_TYPE_ANOMALY_MONITOR_SEGMENT`, `ENTITY_TYPE_SQLTEST_TEST`, `ENTITY_TYPE_RECON_SUITE`, `ENTITY_TYPE_RECON_CASE`, `ENTITY_TYPE_LINEAGE_FOLD`, `ENTITY_TYPE_POSTGRES_TABLE`, `ENTITY_TYPE_POSTGRES_VIEW`, `ENTITY_TYPE_MYSQL_TABLE`, `ENTITY_TYPE_MYSQL_VIEW`, `ENTITY_TYPE_DATABRICKS_WAREHOUSE`, `ENTITY_TYPE_DATABRICKS_TABLE`, `ENTITY_TYPE_DATABRICKS_VIEW`, `ENTITY_TYPE_DATABRICKS_JOB`, `ENTITY_TYPE_DATABRICKS_JOB_TASK`, `ENTITY_TYPE_DATABRICKS_NOTEBOOK`, `ENTITY_TYPE_DATABRICKS_QUERY`, `ENTITY_TYPE_DATABRICKS_DASHBOARD`, `ENTITY_TYPE_DATABRICKS_METRIC_VIEW`, `ENTITY_TYPE_DATABRICKS_APP`, `ENTITY_TYPE_SQLMESH_PROJECT`, `ENTITY_TYPE_SQLMESH_SQL_MODEL`, `ENTITY_TYPE_SQLMESH_PYTHON_MODEL`, `ENTITY_TYPE_SQLMESH_EXTERNAL`, `ENTITY_TYPE_SQLMESH_SEED`, `ENTITY_TYPE_SQLMESH_AUDIT`, `ENTITY_TYPE_SQLMESH_UNIT_TEST`, `ENTITY_TYPE_SQLMESH_ENVIRONMENT`, `ENTITY_TYPE_SQLMESH_SNAPSHOT`, `ENTITY_TYPE_DUCKDB_TABLE`, `ENTITY_TYPE_DUCKDB_VIEW`, `ENTITY_TYPE_TRINO_TABLE`, `ENTITY_TYPE_TRINO_VIEW`, `ENTITY_TYPE_ATLAN_ASSET`, `ENTITY_TYPE_ATLAN_INTEGRATION`, `ENTITY_TYPE_COALESCE_PROJECT`, `ENTITY_TYPE_COALESCE_ENVIRONMENT`, `ENTITY_TYPE_COALESCE_NODE`, `ENTITY_TYPE_COALESCE_NODE_TEST`, `ENTITY_TYPE_COALESCE_JOB`, `ENTITY_TYPE_CASTORDOC_TABLE`, `ENTITY_TYPE_CASTORDOC_DASHBOARD`, `ENTITY_TYPE_CASTORDOC_VIEW`, `ENTITY_TYPE_CASTORDOC_TILE`, `ENTITY_TYPE_CASTORDOC_VIZ_MODEL`, `ENTITY_TYPE_POWERBI_REPORT`, `ENTITY_TYPE_POWERBI_TILE`, `ENTITY_TYPE_POWERBI_DATASET`, `ENTITY_TYPE_POWERBI_DASHBOARD`, `ENTITY_TYPE_POWERBI_TENANT`, `ENTITY_TYPE_THOUGHTSPOT_LIVEBOARD`, `ENTITY_TYPE_THOUGHTSPOT_WORKSHEET`, `ENTITY_TYPE_SIGMA_WORKBOOK`, `ENTITY_TYPE_SIGMA_DATA_MODEL`, `ENTITY_TYPE_SIGMA_ORGANIZATION`, `ENTITY_TYPE_DOMO_PAGE`, `ENTITY_TYPE_DOMO_DATASET`, `ENTITY_TYPE_MSSQL_TABLE`, `ENTITY_TYPE_MSSQL_VIEW`, `ENTITY_TYPE_MSSQL_PROCEDURE`, `ENTITY_TYPE_MSSQL_FUNCTION`, `ENTITY_TYPE_ORACLE_TABLE`, `ENTITY_TYPE_ORACLE_VIEW`, `ENTITY_TYPE_ORACLE_PROCEDURE`, `ENTITY_TYPE_ORACLE_FUNCTION`, `ENTITY_TYPE_ATHENA_TABLE`, `ENTITY_TYPE_ATHENA_VIEW`, `ENTITY_TYPE_FABRIC_TABLE`, `ENTITY_TYPE_FABRIC_VIEW`, `ENTITY_TYPE_FABRIC_PROCEDURE`, `ENTITY_TYPE_FABRIC_FUNCTION`, `ENTITY_TYPE_FABRIC_DATA_PIPELINE`, `ENTITY_TYPE_FABRIC_PIPELINE_ACTIVITY`, `ENTITY_TYPE_FABRIC_NOTEBOOK`, `ENTITY_TYPE_FABRIC_DATAFLOW`, `ENTITY_TYPE_FABRIC_COPY_JOB`, `ENTITY_TYPE_FABRIC_SPARK_JOB_DEFINITION`, `ENTITY_TYPE_FABRIC_EVENTHOUSE`, `ENTITY_TYPE_FABRIC_KQL_DATABASE`, `ENTITY_TYPE_FABRIC_EVENTSTREAM`, `ENTITY_TYPE_FABRIC_ACTIVATOR`, `ENTITY_TYPE_FABRIC_ML_MODEL`, `ENTITY_TYPE_FABRIC_ML_EXPERIMENT`, `ENTITY_TYPE_DB2_TABLE`, `ENTITY_TYPE_DB2_VIEW`, `ENTITY_TYPE_DB2_PROCEDURE`, `ENTITY_TYPE_DB2_FUNCTION`, `ENTITY_TYPE_LOOKER_STUDIO_CUSTOMER`, `ENTITY_TYPE_LOOKER_STUDIO_REPORT`, `ENTITY_TYPE_LOOKER_STUDIO_DATA_SOURCE`, `ENTITY_TYPE_OMNI_ORGANIZATION`, `ENTITY_TYPE_OMNI_SHARED_MODEL`, `ENTITY_TYPE_OMNI_VIEW`, `ENTITY_TYPE_OMNI_TOPIC`, `ENTITY_TYPE_OMNI_WORKBOOK`, `ENTITY_TYPE_OMNI_DASHBOARD`, `ENTITY_TYPE_OMNI_QUERY`, `ENTITY_TYPE_METABASE_INSTANCE`, `ENTITY_TYPE_METABASE_DASHBOARD`, `ENTITY_TYPE_METABASE_CARD`, `ENTITY_TYPE_CUBE_DEPLOYMENT`, `ENTITY_TYPE_CUBE_CUBE`, `ENTITY_TYPE_CUBE_VIEW`, `ENTITY_TYPE_QLIK_TENANT`, `ENTITY_TYPE_QLIK_APP`, `ENTITY_TYPE_QLIK_SHEET`, `ENTITY_TYPE_SALESFORCE_ORGANIZATION`, `ENTITY_TYPE_SALESFORCE_OBJECT`, `ENTITY_TYPE_SALESFORCE_REPORT`, `ENTITY_TYPE_SALESFORCE_DASHBOARD`, `ENTITY_TYPE_CUSTOM_ENTITY_GENERIC`, `ENTITY_TYPE_CUSTOM_ENTITY_CUSTOM_TYPE_MIN`, `ENTITY_TYPE_CUSTOM_ENTITY_CUSTOM_TYPE_MAX`.
@@ -236,8 +235,8 @@ Optional:
 - `instance` (String) The SQL analytics endpoint host of the workspace, for example `<workspace-id>.datawarehouse.fabric.microsoft.com`.
 - `schema` (String) The schema in the database.
 - `table` (String) The table or view.
-- `tenant_id` (String) The Entra (Azure AD) tenant GUID. Optional: it does not change how the identifier resolves.
-- `workspace_id` (String) The Fabric workspace GUID. Optional: it does not change how the identifier resolves.
+- `tenant_id` (String) The Entra (Azure AD) tenant GUID. Optional. It does not change how the identifier resolves.
+- `workspace_id` (String) The Fabric workspace GUID. Optional. It does not change how the identifier resolves.
 
 
 <a id="nestedatt--mssql_table"></a>
@@ -288,7 +287,7 @@ Optional:
 
 Optional:
 
-- `cluster` (String) The host of the Redshift endpoint, as in the connection, for example `my-cluster.abc123.eu-west-1.redshift.amazonaws.com`. The server ignores a port suffix. The cluster name alone is not sufficient.
+- `cluster` (String) The host of the Redshift endpoint, as in the connection, for example `my-cluster.abc123.eu-west-1.redshift.amazonaws.com`. The server ignores a port suffix. The cluster name alone is not enough.
 - `database` (String) The Redshift database.
 - `schema` (String) The Redshift schema.
 - `table` (String) The Redshift table.

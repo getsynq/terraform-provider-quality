@@ -41,7 +41,7 @@ func Schema() schema.Schema {
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"id": schema.StringAttribute{
-				Description:   "The id of the ownership, a UUID. The provider makes it on create. An alert that the ownership routes gives it as its ownership reference.",
+				Description:   "The UUID of the ownership. The provider generates it on create. Alerts that this ownership routes refer to the ownership by this id.",
 				Computed:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
@@ -58,11 +58,11 @@ func Schema() schema.Schema {
 				PlanModifiers: []planmodifier.Object{objectplanmodifier.UseStateForUnknown()},
 			},
 			"etag": schema.StringAttribute{
-				Description: "Entity tag for optimistic concurrency: pass it back on UpsertOwnership / DeleteOwnership to guard against overwriting a concurrent change. Form: `W/\"<id>-<version>\"`. Opaque — do not parse.",
+				Description: "The version tag of the object at the last read. The provider sends it with each update and delete. If someone changed the object since that read, the API refuses the write and the apply fails. The value is opaque, so do not parse it.",
 				Computed:    true,
 			},
 			"config_namespace": schema.StringAttribute{
-				Description: "The namespace of the configuration-as-code config that sends this write. An ownership has no namespace of its own: the namespace of its owner covers it. The server compares this value with the namespace that is stored on the owner, with the rules of `UpsertOwnerRequest.config_namespace`. A write of an ownership never changes the namespace of an owner. The server checks these owners:\n\n- the owner of `owner_id`;\n- the stored owner of the ownership, if the write moves it to another owner;\n- the owner of each other ownership of the data product, if the selection is a data product, as the write removes those ownerships.",
+				Description: "The config namespace of the tool that writes this ownership. An ownership has no namespace of its own: the namespace of its owner covers it. The server checks this value against the namespace stored on the owner, with the same rules as for a `quality_owner`. Writing an ownership never changes the namespace of an owner. The server checks the owner of `owner_id`, the current owner of the ownership if the write moves it to another owner, and, if the selection is a data product, the owner of every other ownership of that data product, because the write removes those ownerships.",
 				Computed:    true,
 			},
 		},
@@ -144,7 +144,7 @@ func OwnershipQueryAttributes() map[string]schema.Attribute {
 			Default:     stringdefault.StaticString(""),
 		},
 		"resolver_ql": schema.StringAttribute{
-			Description: "WRITE (option A). The query in resolver query language.",
+			Description: "A ResolverQL query that selects the assets. The `resolver_ql` attribute of the `quality_entity`, `quality_entities`, `quality_folder` and `quality_connection` data sources fits here. The provider compares two queries by what they compile to, so the same query in another text form is no change.",
 			Optional:    true,
 			Computed:    true,
 			CustomType:  common.ResolverQLType{},
@@ -223,13 +223,13 @@ func OwnershipQueryObjectFromProto(ctx context.Context, msg *ownersv1.OwnershipQ
 func OwnershipSelectionAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"query": schema.SingleNestedAttribute{
-			Description: "Assets matched by a query. Covers both a custom \"asset group\" and the \"all assets\" case (a match-all query). Unlike a data product definition (which must be a leaf), an ownership query MAY reference data products and domains — routing alerts for everything in a data product/domain is a first-class use.\n\nSet exactly one of `query`, `dataproduct_id`.",
+			Description: "Selects assets with a query. Use it for a custom asset group, or for all assets with a match-all query. A data product definition cannot refer to data products or domains, but an ownership query can, so an ownership can route the alerts for everything in a data product or a domain.\n\nSet exactly one of `query`, `dataproduct_id`.",
 			Optional:    true,
 			Attributes:  OwnershipQueryAttributes(),
 			Validators:  []validator.Object{objectvalidator.ExactlyOneOf(path.MatchRelative().AtParent().AtName("dataproduct_id"))},
 		},
 		"dataproduct_id": schema.StringAttribute{
-			Description: "All assets of one data product. Set the `id` of the `quality_data_product`. The data product must exist when the provider writes the ownership.\n\nSet exactly one of `query`, `dataproduct_id`.",
+			Description: "Selects all assets of one data product. Set it to the `id` of a `quality_data_product`. The data product must exist when the provider writes the ownership.\n\nSet exactly one of `query`, `dataproduct_id`.",
 			Optional:    true,
 		},
 	}
@@ -433,7 +433,7 @@ func OngoingAlertsStrategyStreamObjectFromProto(ctx context.Context, msg *alerts
 func OngoingAlertsStrategyScheduleAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"cron": schema.StringAttribute{
-			Description: "Cron expression defining when ongoing alerts should be sent. Must be a valid cron expression (e.g., \"0 9 * * MON\" for every Monday at 9 AM).",
+			Description: "A cron expression that sets when the repeat notifications go out, for example `0 9 * * MON` for every Monday at 9 AM.",
 			Required:    true,
 		},
 	}
@@ -634,7 +634,7 @@ func AlertConfigAttributes() map[string]schema.Attribute {
 			PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 		},
 		"ongoing": schema.SingleNestedAttribute{
-			Description:   "How repeat notifications for a still-open issue are handled: no repeats (Disabled), a scheduled digest (Schedule — a daily digest in the app), or one on every failed run (Stream). Leave unset for no ongoing notifications.",
+			Description:   "How to repeat notifications for an issue that stays open: `disabled` sends no repeats, `schedule` sends a scheduled digest (a daily digest in the app), and `stream` sends one on every failed run. If the configuration does not set it, the provider keeps the stored value.",
 			Optional:      true,
 			Computed:      true,
 			Attributes:    OngoingAlertsStrategyAttributes(),

@@ -47,25 +47,25 @@ func (r *domainMemberResource) Metadata(_ context.Context, req resource.Metadata
 func (r *domainMemberResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "A member of a domain: one pair of a domain and a workspace user. " +
-			"The create adds the user to the domain, and the destroy removes the user from the domain. " +
-			"A change of an attribute replaces the resource. " +
-			"If the user is a member of the domain already, the create fails. Import the pair instead. " +
-			"Import a pair with `<domain_id>/<user_id>`.",
+			"Creating the resource adds the user to the domain, and destroying it removes the user from the domain. " +
+			"Changing any argument forces replacement. " +
+			"If the user is already a member of the domain, the create fails, so import the pair instead. " +
+			"To import a pair, use `<domain_id>/<user_id>`.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
-				Description:   "The pair in the form `<domain_id>/<user_id>`.",
+				Description:   "The pair, as `<domain_id>/<user_id>`.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"domain_id": schema.StringAttribute{
 				Required:      true,
-				Description:   "The UUID of the domain.",
+				Description:   "The UUID of the domain: the `id` of a `quality_domain`.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"user_id": schema.StringAttribute{
 				Required: true,
 				Description: "The UUID of the user. Get it from the `id` of a `quality_user` resource " +
-					"or a `quality_user` data source.",
+					"or data source.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 		},

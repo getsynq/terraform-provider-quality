@@ -1,4 +1,4 @@
-# The dbt models of one dbt project: the folder of the project, and the type
+# The models of one dbt project, selected by the project folder and the type
 # "model".
 data "quality_folder" "shop" {
   full_name = ["shop"]

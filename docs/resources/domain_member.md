@@ -3,18 +3,18 @@
 page_title: "quality_domain_member Resource - quality"
 subcategory: ""
 description: |-
-  A member of a domain: one pair of a domain and a workspace user. The create adds the user to the domain, and the destroy removes the user from the domain. A change of an attribute replaces the resource. If the user is a member of the domain already, the create fails. Import the pair instead. Import a pair with <domain_id>/<user_id>.
+  A member of a domain: one pair of a domain and a workspace user. Creating the resource adds the user to the domain, and destroying it removes the user from the domain. Changing any argument forces replacement. If the user is already a member of the domain, the create fails, so import the pair instead. To import a pair, use <domain_id>/<user_id>.
 ---
 
 # quality_domain_member (Resource)
 
-A member of a domain: one pair of a domain and a workspace user. The create adds the user to the domain, and the destroy removes the user from the domain. A change of an attribute replaces the resource. If the user is a member of the domain already, the create fails. Import the pair instead. Import a pair with `<domain_id>/<user_id>`.
+A member of a domain: one pair of a domain and a workspace user. Creating the resource adds the user to the domain, and destroying it removes the user from the domain. Changing any argument forces replacement. If the user is already a member of the domain, the create fails, so import the pair instead. To import a pair, use `<domain_id>/<user_id>`.
 
 ## Example Usage
 
 ```terraform
-# Add a workspace member to a domain. The user_id is the id of the
-# quality_user data source.
+# Add a workspace member to a domain. user_id comes from the quality_user data
+# source.
 variable "finance_domain_id" {
   type        = string
   description = "The UUID of the domain. Copy it from the domain page in the app."
@@ -35,12 +35,12 @@ resource "quality_domain_member" "alice_finance" {
 
 ### Required
 
-- `domain_id` (String) The UUID of the domain.
-- `user_id` (String) The UUID of the user. Get it from the `id` of a `quality_user` resource or a `quality_user` data source.
+- `domain_id` (String) The UUID of the domain: the `id` of a `quality_domain`.
+- `user_id` (String) The UUID of the user. Get it from the `id` of a `quality_user` resource or data source.
 
 ### Read-Only
 
-- `id` (String) The pair in the form `<domain_id>/<user_id>`.
+- `id` (String) The pair, as `<domain_id>/<user_id>`.
 
 ## Import
 
@@ -49,6 +49,6 @@ Import is supported using the following syntax:
 The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) can be used, for example:
 
 ```shell
-# Import a domain member with the domain UUID and the user UUID.
+# Import a domain member by the domain UUID and the user UUID.
 tofu import quality_domain_member.alice_finance 8f0c3a52-6a1e-4c55-9d0e-2f4b1c7a9e01/1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed
 ```

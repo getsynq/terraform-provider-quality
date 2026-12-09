@@ -3,29 +3,26 @@
 page_title: "quality_domain Resource - quality"
 subcategory: ""
 description: |-
-  A data domain: a named area of ownership that groups the assets, data products and sub-domains belonging to one part of the business.
-  Domains form a hierarchy through parent_id, and a parent's membership includes everything its sub-domains contain.
-  Import a domain with its id. The provider does not import or change a domain that another tool manages or that an integration syncs.
-  The provider compares the definition by its content. The order of the parts has no effect. Two query parts are equal if their canonical texts are equal. If the configuration does not set definition, the provider keeps the stored value. If the configuration does not set description or parent_id, the provider clears it, and the domain is a top-level domain.
-  A delete is a soft delete. The API refuses to delete a domain that has sub-domains.
+  A domain is a named area of ownership that groups the assets, data products and sub-domains of one part of the business. Domains form a hierarchy through parent_id, and a parent domain includes everything that its sub-domains contain.
+  To import a domain, use its id. The provider does not import or change a domain that another tool manages or that an integration syncs.
+  The provider compares definition by content: the order of the parts does not matter, and two query parts are equal if their canonical texts are equal. If the configuration does not set definition, the provider keeps the stored value. If it does not set description, the provider clears it. If it does not set parent_id, the provider clears it and the domain becomes a top-level domain.
+  Destroying a domain is a soft delete. The API refuses to delete a domain that has sub-domains.
 ---
 
 # quality_domain (Resource)
 
-A data domain: a named area of ownership that groups the assets, data products and sub-domains belonging to one part of the business.
+A domain is a named area of ownership that groups the assets, data products and sub-domains of one part of the business. Domains form a hierarchy through `parent_id`, and a parent domain includes everything that its sub-domains contain.
 
-Domains form a hierarchy through `parent_id`, and a parent's membership includes everything its sub-domains contain.
+To import a domain, use its `id`. The provider does not import or change a domain that another tool manages or that an integration syncs.
 
-Import a domain with its `id`. The provider does not import or change a domain that another tool manages or that an integration syncs.
+The provider compares `definition` by content: the order of the parts does not matter, and two `query` parts are equal if their canonical texts are equal. If the configuration does not set `definition`, the provider keeps the stored value. If it does not set `description`, the provider clears it. If it does not set `parent_id`, the provider clears it and the domain becomes a top-level domain.
 
-The provider compares the `definition` by its content. The order of the parts has no effect. Two `query` parts are equal if their canonical texts are equal. If the configuration does not set `definition`, the provider keeps the stored value. If the configuration does not set `description` or `parent_id`, the provider clears it, and the domain is a top-level domain.
-
-A delete is a soft delete. The API refuses to delete a domain that has sub-domains.
+Destroying a domain is a soft delete. The API refuses to delete a domain that has sub-domains.
 
 ## Example Usage
 
 ```terraform
-# The folder of the schema FINANCE, as the catalog shows it.
+# The folder of the FINANCE schema, as shown in the catalog.
 data "quality_folder" "finance" {
   full_name = ["snowflake-prod", "ANALYTICS", "FINANCE"]
 }
@@ -36,7 +33,7 @@ resource "quality_domain" "finance" {
   description = "The data of the finance department."
 }
 
-# A data product of the finance reports.
+# A data product for the finance reports.
 resource "quality_data_product" "reporting" {
   title = "Finance reporting"
   definition = {
@@ -46,8 +43,8 @@ resource "quality_data_product" "reporting" {
   }
 }
 
-# A sub-domain of Finance. An asset is a member if it matches one part.
-# The parent domain includes all members of its sub-domains.
+# A sub-domain of Finance. An asset is a member if it matches any part. The
+# parent domain includes all members of its sub-domains.
 resource "quality_domain" "reporting" {
   name      = "Finance reporting"
   parent_id = quality_domain.finance.id
@@ -69,17 +66,17 @@ resource "quality_domain" "reporting" {
 
 ### Optional
 
-- `definition` (Attributes) The membership definition. Omitted when a read requests `exclude_definition`. (see [below for nested schema](#nestedatt--definition))
+- `definition` (Attributes) The membership definition: the parts that select the assets of the domain. If the configuration does not set it, the provider keeps the stored definition. (see [below for nested schema](#nestedatt--definition))
 - `description` (String) Optional longer description.
 - `parent_id` (String) The `id` of the parent `quality_domain`. If set, this domain is a sub-domain. The parent must exist when the provider writes the domain.
 
 ### Read-Only
 
-- `config_namespace` (String) The namespace of the configuration-as-code config that writes this domain. Unset for a domain that no config writes. A write that names another namespace fails (see `UpsertRequest.config_namespace`). The namespace `opentofu` is for the OpenTofu and Terraform provider. The namespace `app` is for a domain that a user detached from its config in the app.
+- `config_namespace` (String) The config namespace of the tool that manages this domain. It is empty if no tool manages the domain. A write with a different namespace fails. `opentofu` is the namespace of this provider. `app` marks a domain that a user detached from its configuration in the app.
 
-The provider always writes `opentofu`. After the import of an object with no config namespace, the plan shows this change once.
-- `etag` (String) Entity tag for optimistic concurrency: pass back on Upsert / Delete / definition writes to guard against overwriting a concurrent change. Form: `W/"<id>-<version>"`. Opaque — do not parse.
-- `id` (String) Opaque id of the domain (a UUID). Supplied by the caller on create, which makes Upsert idempotent. This is the value to pass wherever another API accepts a domain reference (for example the `in_domain` query operand).
+The provider always writes `opentofu`. If you import an object that has no config namespace, the next plan shows one update that sets it.
+- `etag` (String) The version tag of the object at the last read. The provider sends it with each update and delete. If someone changed the object since that read, the API refuses the write and the apply fails. The value is opaque, so do not parse it.
+- `id` (String) The UUID of the domain. The provider generates it on create. Use it to import the domain, as the `parent_id` of a sub-domain, and wherever another API takes a domain reference, for example the `in_domain` query operand.
 
 <a id="nestedatt--definition"></a>
 ### Nested Schema for `definition`
@@ -93,13 +90,13 @@ Optional:
 
 Optional:
 
-- `dataproduct_id` (String) All assets of one data product. Set the `id` of the `quality_data_product`.
+- `dataproduct_id` (String) Selects all assets of one data product. Set it to the `id` of a `quality_data_product`.
 
 Set exactly one of `entity_id`, `dataproduct_id`, `domain_id`, `query`.
-- `domain_id` (String) All assets of another domain. Set the `id` of the `quality_domain`.
+- `domain_id` (String) Selects all assets of another domain. Set it to the `id` of a `quality_domain`.
 
 Set exactly one of `entity_id`, `dataproduct_id`, `domain_id`, `query`.
-- `entity_id` (String) The opaque entity id of one asset. Get it from the `id` of the `quality_entity` data source. Do not construct or change an entity id.
+- `entity_id` (String) The opaque entity id of one asset. Get it from the `id` of the `quality_entity` data source. Never build or change an entity id yourself.
 
 Set exactly one of `entity_id`, `dataproduct_id`, `domain_id`, `query`.
 - `query` (Attributes) Select assets by a query.
@@ -113,7 +110,7 @@ Set exactly one of `entity_id`, `dataproduct_id`, `domain_id`, `query`. (see [be
 
 Optional:
 
-- `resolver_ql` (String) WRITE (option A). The query in resolver query language.
+- `resolver_ql` (String) A ResolverQL query that selects the assets. The `resolver_ql` attribute of the `quality_entity`, `quality_entities`, `quality_folder` and `quality_connection` data sources fits here. The provider compares two queries by what they compile to, so the same query in another text form is no change.
 
 ## Import
 
@@ -122,6 +119,6 @@ Import is supported using the following syntax:
 The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) can be used, for example:
 
 ```shell
-# Import a domain with its id (a UUID).
+# Import a domain by its id (a UUID).
 tofu import quality_domain.finance 8f0c3a52-6a1e-4c55-9d0e-2f4b1c7a9e01
 ```

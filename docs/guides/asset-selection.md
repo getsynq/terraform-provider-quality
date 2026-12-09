@@ -1,65 +1,69 @@
 ---
 page_title: "Asset selection"
 description: |-
-  How to select the assets of an ownership or a data product: folders, connections, types, annotations, marks, lineage and pinned assets.
+  How to select the assets of an ownership or a data product by folder, connection, type, annotation, mark, lineage or pinned asset.
 ---
 
 # Asset selection
 
-An asset is a table, a view, a dbt model, a dashboard and so on. An ownership and a data product select
-a set of assets. This guide tells how to write a selection that stays correct when the assets change.
+An asset is a table, a view, a dbt model, a dashboard and so on. Ownerships and data products each
+select a set of assets. This guide explains how to write a selection that stays correct as your assets
+change.
 
 ## How a selection works
 
-A selection is a `resolver_ql` text, for example `with_type("table")`. These attributes take one:
+A selection is a ResolverQL query in a `resolver_ql` attribute, for example `with_type("table")`. These
+attributes take a selection:
 
-- `selection.query.resolver_ql` of a `quality_ownership`.
-- `definition.parts[*].query.resolver_ql` of a `quality_data_product` or a `quality_domain`.
-- `issue_lifecycle.trigger.resolver_ql` and `schema_change.trigger.resolver_ql` of a `quality_alert`.
+- `selection.query.resolver_ql` of `quality_ownership`.
+- `definition.parts[*].query.resolver_ql` of `quality_data_product` and `quality_domain`.
+- `issue_lifecycle.trigger.resolver_ql` and `schema_change.trigger.resolver_ql` of `quality_alert`.
 
-The API stores the text. The server evaluates the selection each time that it uses it, for example
-when it routes an alert. A new asset that matches the selection joins it automatically. An asset that
-no longer matches leaves it.
+The API stores the query text, and the server evaluates the selection every time it uses it, for
+example when it routes an alert. New assets that match the selection join it automatically, and assets
+that no longer match drop out of it.
 
-The API stores a selection in a canonical form, which can be different from the text that you write.
-The provider compares the canonical forms of the two texts. If they are equal, the plan shows no change.
+The API stores a selection in a canonical form, which can differ from the text you wrote. The provider
+compares the canonical forms of the two texts, so the plan shows no change when they are equal.
 
-In HCL, write each `"` in the text as `\"`. To put one selection in another, use the `format` function.
+In HCL, escape each `"` inside the query as `\"`. To nest one selection inside another, use the
+`format` function.
 
-## Select by rules, not by lists
+## Prefer rules over lists
 
-Use the first kind of selection that does what you need:
+Pick the first kind of selection on this list that does what you need:
 
-1. A folder rule with `deep = true`: all the assets in a schema, a database, a dbt project or a
-   connection. New tables in the folder join the selection.
-2. A folder rule together with a type, an annotation or a mark: for example the dbt models of a
+1. A folder rule with `deep = true`. It selects all the assets in a schema, a database, a dbt project
+   or a connection, and new tables in the folder join the selection.
+2. A folder rule combined with a type, an annotation or a mark, for example the dbt models of a
    project, or the tables of a schema that are not deprecated.
-3. Pinned assets: a list of single assets. Use it last. A pinned list is a snapshot. A new table does
-   not join it. If a pinned table is dropped or renamed, it leaves the selection, and nothing tells you.
+3. Pinned assets, which are a list of individual assets. Use them only as a last resort. A pinned list
+   is a snapshot, so new tables do not join it. If a pinned table is dropped or renamed, it silently
+   leaves the selection.
 
-## Do not type an opaque id
+## Do not hard-code opaque ids
 
-Folders, connections and assets have opaque ids. Do not type an id, and do not build one from parts.
-The form of an id can change. Get each id and each selection text from a data source or a resource:
+Folders, connections and assets have opaque ids. Do not type an id or build one from parts, because the
+id format can change. Instead, get each id and each selection text from a data source or a resource:
 
-| Source | Gives |
+| Source | Provides |
 |---|---|
-| `quality_folder` | The `resolver_ql` of the assets in a folder, by the folder names or by an asset in the folder. |
-| `quality_connection` | The `resolver_ql` of the assets of a connection, by the title of the connection. |
-| `quality_entity` | The `id` and the `resolver_ql` of one asset, by its SQL name or its coordinates. |
-| `quality_entities` | The `ids` and the `resolver_ql` of many assets, by their SQL names. |
+| `quality_folder` | The `resolver_ql` of the assets in a folder, looked up by folder names or by an asset in the folder. |
+| `quality_connection` | The `resolver_ql` of the assets of a connection, looked up by the connection title. |
+| `quality_entity` | The `id` and the `resolver_ql` of one asset, looked up by its SQL name or its coordinates. |
+| `quality_entities` | The `ids` and the `resolver_ql` of many assets, looked up by their SQL names. |
 | `quality_data_product` | The `id` of a data product, for `selection.dataproduct_id` of an ownership and `definition.parts[*].dataproduct_id` of a domain. |
 | `quality_domain` | The `id` of a domain, for `parent_id` and `definition.parts[*].domain_id` of another domain. |
 
-`in_folder("finance")` with a folder name in quotes is not a valid selection. The API refuses it. Use
-the `resolver_ql` of `quality_folder`.
+`in_folder("finance")`, with a folder name in quotes, is not a valid selection and the API rejects it.
+Use the `resolver_ql` from `quality_folder` instead.
 
 ## Examples
 
 The examples use this owner:
 
 ```terraform
-# The ownerships in the examples of this guide belong to this owner.
+# The ownerships in this guide's examples all belong to this owner.
 resource "quality_owner" "data_platform" {
   title = "Data platform"
   contacts = [
@@ -70,15 +74,15 @@ resource "quality_owner" "data_platform" {
 
 ### A schema or a database
 
-`full_name` is the list of the folder names from the top, as the catalog of the app shows them. For a
-warehouse, this is the connection, the database and the schema. `folder_of` finds the folder of a table
-that you know by its SQL name. `up` tells which folder above the table: `1` is the folder of the table, for example the schema,
-`2` is the folder above it, for example the database.
+`full_name` is the list of folder names from the top, as the catalog in the app shows them. For a
+warehouse, that is the connection, the database and the schema. `folder_of` finds the folder of a table
+that you know by its SQL name. `up` picks which folder above the table to use: `1` is the folder that
+contains the table (for example the schema), and `2` is the folder above that (for example the
+database).
 
 ```terraform
-# A schema by its folder names: the connection, the database and the schema,
-# as the catalog of the app shows them. deep = true also selects the assets in
-# the subfolders.
+# A schema by its folder names (connection, database and schema) as shown in
+# the catalog in the app. deep = true also selects the assets in subfolders.
 data "quality_folder" "finance" {
   full_name = ["Snowflake production", "ANALYTICS", "FINANCE"]
   deep      = true
@@ -94,11 +98,11 @@ resource "quality_ownership" "finance_schema" {
   }
 }
 
-# The schema of a table that you know by its SQL name.
+# The schema of a table, found from the table's SQL name.
 data "quality_folder" "marketing" {
   folder_of = {
     sql_fqn = "analytics.marketing.campaigns"
-    up      = 1 # the schema of the table; 2 is the database
+    up      = 1 # 1 is the schema of the table, 2 is the database
   }
   deep = true
 }
@@ -116,10 +120,10 @@ resource "quality_ownership" "marketing_schema" {
 
 ### The dbt models of a project
 
-`and` selects the assets that match each of its arguments.
+`and` selects the assets that match all of its arguments.
 
 ```terraform
-# The dbt models of one dbt project: the folder of the project, and the type
+# The models of one dbt project, selected by the project folder and the type
 # "model".
 data "quality_folder" "shop" {
   full_name = ["shop"]
@@ -140,7 +144,7 @@ resource "quality_ownership" "shop_models" {
 ### A connection
 
 ```terraform
-# All the assets of one connection, by the title of the connection.
+# Every asset of one connection, looked up by the connection title.
 data "quality_connection" "snowflake_prod" {
   title = "Snowflake production"
 }
@@ -155,7 +159,7 @@ resource "quality_ownership" "snowflake_prod" {
   }
 }
 
-# Only the views of the connection.
+# Only the views in the connection.
 resource "quality_ownership" "snowflake_prod_views" {
   owner_id = quality_owner.data_platform.id
   selection = {
@@ -169,10 +173,10 @@ resource "quality_ownership" "snowflake_prod_views" {
 
 ### An annotation, a mark, a platform, a type or a column
 
-These selections need no lookup.
+These selections do not need a lookup.
 
 ```terraform
-# The assets with the annotation "tier" and the value "gold".
+# Assets that have the annotation "tier" with the value "gold".
 resource "quality_ownership" "gold" {
   owner_id = quality_owner.data_platform.id
   selection = {
@@ -183,7 +187,7 @@ resource "quality_ownership" "gold" {
   }
 }
 
-# The certified assets.
+# Assets marked as certified.
 resource "quality_ownership" "certified" {
   owner_id = quality_owner.data_platform.id
   selection = {
@@ -194,7 +198,7 @@ resource "quality_ownership" "certified" {
   }
 }
 
-# The assets of a schema, without the deprecated assets.
+# The assets of a schema, excluding deprecated assets.
 resource "quality_ownership" "finance_current" {
   owner_id = quality_owner.data_platform.id
   selection = {
@@ -205,7 +209,7 @@ resource "quality_ownership" "finance_current" {
   }
 }
 
-# The assets of one data platform.
+# All assets on one data platform.
 resource "quality_ownership" "snowflake" {
   owner_id = quality_owner.data_platform.id
   selection = {
@@ -216,7 +220,7 @@ resource "quality_ownership" "snowflake" {
   }
 }
 
-# The assets of one type.
+# All assets of one type.
 resource "quality_ownership" "tables" {
   owner_id = quality_owner.data_platform.id
   selection = {
@@ -227,7 +231,7 @@ resource "quality_ownership" "tables" {
   }
 }
 
-# The assets with one trait. The trait "is_monitorable" selects each asset
+# Assets that have a trait. The "is_monitorable" trait selects every asset
 # that a monitor can run on.
 resource "quality_ownership" "monitorable" {
   owner_id = quality_owner.data_platform.id
@@ -239,7 +243,7 @@ resource "quality_ownership" "monitorable" {
   }
 }
 
-# The assets with the column "customer_id".
+# Assets that have a "customer_id" column.
 resource "quality_ownership" "customer_data" {
   owner_id = quality_owner.data_platform.id
   selection = {
@@ -251,16 +255,16 @@ resource "quality_ownership" "customer_data" {
 }
 ```
 
-The names in a selection (types, traits, platforms and mark kinds) come from the selection grammar of
-the API. If a name is not in the grammar, the API refuses the selection.
+The names you can use in a selection (types, traits, platforms and mark kinds) come from the ResolverQL
+grammar of the API. The API rejects a selection that uses a name the grammar does not know.
 
 ### Upstream and downstream
 
-`upstream_of` selects the assets that feed the assets of its argument. `downstream_of` selects the
+`upstream_of` selects the assets that feed the assets of its argument, and `downstream_of` selects the
 assets that use them.
 
 ```terraform
-# The assets upstream of the finance schema: the sources that feed it.
+# The assets upstream of the finance schema, that is, the sources that feed it.
 resource "quality_ownership" "finance_sources" {
   owner_id = quality_owner.data_platform.id
   selection = {
@@ -286,15 +290,15 @@ resource "quality_ownership" "finance_consumers" {
 ### Pinned assets
 
 A part with `entity_id` pins one asset in a data product. To pin many assets, use the `resolver_ql` of
-`quality_entities`. The selection then has one part for the full list.
+`quality_entities`, so that one part covers the whole list.
 
 ```terraform
-# One pinned table: the entity id comes from a lookup.
+# One pinned table, with the entity id from a lookup.
 data "quality_entity" "orders" {
   sql_fqn = "analytics.finance.orders"
 }
 
-# Many pinned tables in one lookup.
+# Several pinned tables from a single lookup.
 locals {
   finance_tables = [
     "analytics.finance.invoices",
@@ -320,12 +324,12 @@ resource "quality_data_product" "finance" {
 
 ### All the assets of a data product
 
-An ownership can select a data product in place of a `resolver_ql`. Use this if a data product
-describes the assets already.
+An ownership can select a data product instead of a `resolver_ql`. Use this when a data product already
+describes the assets.
 
 ```terraform
-# All the assets of a data product belong to the owner. If the definition of
-# the data product changes, the ownership follows it.
+# Assign every asset of a data product to the owner. If the data product
+# definition changes, the ownership follows it.
 resource "quality_ownership" "finance_product" {
   owner_id = quality_owner.data_platform.id
   selection = {
@@ -334,14 +338,14 @@ resource "quality_ownership" "finance_product" {
 }
 ```
 
-### A warehouse without the tables of dbt
+### A warehouse without its dbt tables
 
 `except(a, b)` selects the assets of `a` that are not in `b`.
 
 ```terraform
-# The assets of the analytics database that no dbt model of the project "shop"
-# builds. identities_of gives the tables of the dbt models, because a dbt
-# model and its table are one asset.
+# The assets in the analytics database that no dbt model in the "shop" project
+# builds. identities_of returns the tables of the dbt models, because a dbt
+# model and its table are the same asset.
 data "quality_folder" "analytics" {
   full_name = ["Snowflake production", "ANALYTICS"]
   deep      = true
@@ -364,26 +368,27 @@ resource "quality_ownership" "analytics_without_dbt" {
 
 ## One asset in more than one system
 
-The API joins the records of one asset from more than one system into one identity group. For example,
-a dbt model and the table that it builds are one asset. Thus:
+The API groups the records of the same asset from different systems into one identity group. For
+example, a dbt model and the table that it builds are one asset. This has some consequences:
 
-- A selection that matches the dbt model can also cover its table. Two ownerships, one by dbt project
-  and one by warehouse schema, can select the same asset.
+- A selection that matches the dbt model can also cover its table, so two ownerships (one by dbt project
+  and one by warehouse schema) can select the same asset.
 - `identities_of(x)` selects the other records of the assets of `x`, for example the tables of the dbt
-  models. Use it with `except`, as the last example shows.
-- The `identity_entity_ids` attribute of `quality_entity` lists the entity ids of the identity group.
+  models. Combine it with `except`, as the last example shows.
+- The `identity_entity_ids` attribute of `quality_entity` lists the entity ids in the identity group.
 
-## An empty selection
+## Empty selections
 
-A selection that matches no assets is valid. The API accepts it. If the `resolver_ql` of an ownership
-or a data product matches no assets, the plan shows a warning. Usually a folder name or a title in the
-configuration is wrong.
+A selection that matches no assets is valid, and the API accepts it. If the `resolver_ql` of an
+ownership or a data product matches no assets, the plan shows a warning. The usual cause is a wrong
+folder name or title in the configuration.
 
-To get a warning in each plan if a lookup finds another folder than you expect, add a `check` block:
+To get a warning in every plan when a lookup finds a different folder than you expect, add a `check`
+block:
 
 ```terraform
-# Warn in the plan if the table moved to another schema, so that the folder
-# that folder_of finds is not the one that you expect.
+# Warn during plan if the table has moved to another schema, which means
+# folder_of no longer finds the folder you expect.
 check "marketing_schema_is_expected" {
   assert {
     condition     = element(data.quality_folder.marketing.full_name, length(data.quality_folder.marketing.full_name) - 1) == "MARKETING"
@@ -394,6 +399,6 @@ check "marketing_schema_is_expected" {
 
 ## Do not select by name
 
-`with_name("orders")` is a search for a part of a name. It matches `orders`, `orders_archive` and
-`customer_orders`, and it matches each new asset with such a name. Use it to search in the app. To
-select one table, use `quality_entity`. To select a group of tables, use a folder.
+`with_name("orders")` searches for part of a name. It matches `orders`, `orders_archive` and
+`customer_orders`, and every new asset with such a name. It is meant for searching in the app. To select
+one table, use `quality_entity`. To select a group of tables, use a folder.

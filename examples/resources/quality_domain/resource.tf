@@ -1,4 +1,4 @@
-# The folder of the schema FINANCE, as the catalog shows it.
+# The folder of the FINANCE schema, as shown in the catalog.
 data "quality_folder" "finance" {
   full_name = ["snowflake-prod", "ANALYTICS", "FINANCE"]
 }
@@ -9,7 +9,7 @@ resource "quality_domain" "finance" {
   description = "The data of the finance department."
 }
 
-# A data product of the finance reports.
+# A data product for the finance reports.
 resource "quality_data_product" "reporting" {
   title = "Finance reporting"
   definition = {
@@ -19,8 +19,8 @@ resource "quality_data_product" "reporting" {
   }
 }
 
-# A sub-domain of Finance. An asset is a member if it matches one part.
-# The parent domain includes all members of its sub-domains.
+# A sub-domain of Finance. An asset is a member if it matches any part. The
+# parent domain includes all members of its sub-domains.
 resource "quality_domain" "reporting" {
   name      = "Finance reporting"
   parent_id = quality_domain.finance.id

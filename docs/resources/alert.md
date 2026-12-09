@@ -3,20 +3,20 @@
 page_title: "quality_alert Resource - quality"
 subcategory: ""
 description: |-
-  An alert sends a notification to Slack, Microsoft Teams, email, a webhook or an owner. Set exactly one kind: issue_lifecycle for the issues of the selected assets, schema_change for the schema changes of the selected assets, or incident_lifecycle for the state changes of incidents.
-  The fqn identifies the alert. A change of fqn, of the alert kind or of the owner replaces the alert. If an alert with the fqn exists, the create fails: import the alert with its fqn. If the configuration does not set is_disabled, the provider keeps the stored value, so a person can pause the alert in the app.
+  An alert sends notifications to Slack, Microsoft Teams, email, a webhook or an owner. Set exactly one kind: issue_lifecycle for issues on the selected assets, schema_change for schema changes on the selected assets, or incident_lifecycle for incident state changes.
+  The fqn identifies the alert. Changing fqn, the alert kind or the owner forces replacement. If an alert with the same fqn already exists, the create fails, so import that alert with its fqn instead. If the configuration does not set is_disabled, the provider keeps the stored value, so people can pause the alert in the app.
 ---
 
 # quality_alert (Resource)
 
-An alert sends a notification to Slack, Microsoft Teams, email, a webhook or an owner. Set exactly one kind: `issue_lifecycle` for the issues of the selected assets, `schema_change` for the schema changes of the selected assets, or `incident_lifecycle` for the state changes of incidents.
+An alert sends notifications to Slack, Microsoft Teams, email, a webhook or an owner. Set exactly one kind: `issue_lifecycle` for issues on the selected assets, `schema_change` for schema changes on the selected assets, or `incident_lifecycle` for incident state changes.
 
-The `fqn` identifies the alert. A change of `fqn`, of the alert kind or of the `owner` replaces the alert. If an alert with the `fqn` exists, the create fails: import the alert with its `fqn`. If the configuration does not set `is_disabled`, the provider keeps the stored value, so a person can pause the alert in the app.
+The `fqn` identifies the alert. Changing `fqn`, the alert kind or the `owner` forces replacement. If an alert with the same `fqn` already exists, the create fails, so import that alert with its `fqn` instead. If the configuration does not set `is_disabled`, the provider keeps the stored value, so people can pause the alert in the app.
 
 ## Example Usage
 
 ```terraform
-# The folder of the schema FINANCE, as the catalog shows it.
+# The folder of the FINANCE schema, as shown in the catalog.
 data "quality_folder" "finance" {
   full_name = ["snowflake-prod", "ANALYTICS", "FINANCE"]
 }
@@ -25,7 +25,7 @@ resource "quality_owner" "finance" {
   title = "Finance data team"
 }
 
-# An alert on the issues of the assets in the folder.
+# Alert on issues for the assets in the folder.
 resource "quality_alert" "finance_issues" {
   fqn  = "finance.issues"
   name = "Finance issues"
@@ -44,7 +44,7 @@ resource "quality_alert" "finance_issues" {
   }
 }
 
-# An alert when an incident opens or closes.
+# Alert when an incident opens or closes.
 resource "quality_alert" "incidents" {
   fqn  = "finance.incidents"
   name = "Finance incidents"
@@ -60,7 +60,7 @@ resource "quality_alert" "incidents" {
 
 ### Required
 
-- `fqn` (String) User-provided fully qualified name for the alert config. This is a unique identifier that users can specify to reference the alert.
+- `fqn` (String) A unique name that you choose for the alert. It identifies the alert and is its `id` in the state. Changing it forces replacement.
 - `name` (String) Human-readable name for the alert configuration.
 
 ### Optional
@@ -68,7 +68,7 @@ resource "quality_alert" "incidents" {
 - `incident_lifecycle` (Attributes) Fires on incident state transitions.
 
 Set exactly one of `issue_lifecycle`, `schema_change`, `incident_lifecycle`. (see [below for nested schema](#nestedatt--incident_lifecycle))
-- `is_disabled` (Boolean) Whether the alert config is currently disabled.
+- `is_disabled` (Boolean) If true, the alert sends no notifications. If the configuration does not set it, the provider keeps the stored value, so people can pause the alert in the app.
 - `issue_lifecycle` (Attributes) Fires on the issues of selected entities.
 
 Set exactly one of `issue_lifecycle`, `schema_change`, `incident_lifecycle`. (see [below for nested schema](#nestedatt--issue_lifecycle))
@@ -79,11 +79,11 @@ Set exactly one of `issue_lifecycle`, `schema_change`, `incident_lifecycle`. (se
 
 ### Read-Only
 
-- `config_namespace` (String) The config namespace of the tool that manages this alert. A write with a namespace adopts an alert with no namespace. An empty string is a configuration-as-code deploy that declares no namespace.
+- `config_namespace` (String) The config namespace of the tool that manages this alert. A write that sets a namespace adopts an alert that has none. An empty value means a configuration-as-code deploy that declares no namespace.
 
-The provider always writes `opentofu`. After the import of an object with no config namespace, the plan shows this change once.
-- `etag` (String) Output-only opaque tag, changed by every write. Pass it back as `etag` on a write to guard against overwriting a concurrent change.
-- `id` (String) The `fqn` of the alert. The API makes the UUID of an alert, so the provider uses the `fqn` as the id.
+The provider always writes `opentofu`. If you import an object that has no config namespace, the next plan shows one update that sets it.
+- `etag` (String) The version tag of the object at the last read. The provider sends it with each update and delete. If someone changed the object since that read, the API refuses the write and the apply fails. The value is opaque, so do not parse it.
+- `id` (String) The `fqn` of the alert. The API generates the UUID of an alert, so the provider uses the `fqn` as the id.
 
 <a id="nestedatt--incident_lifecycle"></a>
 ### Nested Schema for `incident_lifecycle`
@@ -145,7 +145,7 @@ Required:
 
 Required:
 
-- `owner_path` (String) The owner to notify: the `entity_id` of the `quality_owner`, in the form `owner-<uuid>`. The alert goes to the contacts of that owner.
+- `owner_path` (String) The owner to notify, as the `entity_id` of a `quality_owner` (`owner-<uuid>`). The alert goes to the contacts of that owner.
 
 
 <a id="nestedatt--incident_lifecycle--targets--slack"></a>
@@ -185,7 +185,7 @@ Optional:
 Required:
 
 - `ongoing` (Attributes) Strategy for handling ongoing/repeated alerts. (see [below for nested schema](#nestedatt--issue_lifecycle--settings--ongoing))
-- `severities` (List of String) The severity levels that should trigger this alert.
+- `severities` (List of String) The issue severities that fire this alert.
 
 Known values: `SEVERITY_WARN`, `SEVERITY_ERROR`, `SEVERITY_FATAL`.
 
@@ -224,7 +224,7 @@ Set exactly one of `disabled`, `stream`, `schedule`. (see [below for nested sche
 
 Required:
 
-- `cron` (String) Cron expression defining when ongoing alerts should be sent. Must be a valid cron expression (e.g., "0 9 * * MON" for every Monday at 9 AM).
+- `cron` (String) A cron expression that sets when the repeat notifications go out, for example `0 9 * * MON` for every Monday at 9 AM.
 
 
 <a id="nestedatt--issue_lifecycle--settings--ongoing--stream"></a>
@@ -329,7 +329,7 @@ Required:
 
 Required:
 
-- `owner_path` (String) The owner to notify: the `entity_id` of the `quality_owner`, in the form `owner-<uuid>`. The alert goes to the contacts of that owner.
+- `owner_path` (String) The owner to notify, as the `entity_id` of a `quality_owner` (`owner-<uuid>`). The alert goes to the contacts of that owner.
 
 
 <a id="nestedatt--issue_lifecycle--targets--slack"></a>
@@ -354,7 +354,7 @@ Required:
 
 Required:
 
-- `resolver_ql` (String) ResolverQL selection string, a more expressive alternative to `query` for selections it cannot express (e.g. lineage walks, column predicates). When set on write it takes precedence and `query` is ignored. On read it is echoed back verbatim for alerts authored via ResolverQL and empty for structured alerts, so writing a read response back unchanged preserves the authored form. See `rendered_resolver_ql` for the ResolverQL form of a structured alert.
+- `resolver_ql` (String) A ResolverQL query that selects the assets that can fire this alert. It can express lineage walks and column predicates. The provider compares two queries by what they compile to, so the same query in another text form is no change.
 
 
 <a id="nestedatt--issue_lifecycle--owner"></a>
@@ -362,7 +362,7 @@ Required:
 
 Required:
 
-- `owner_path` (String) The owner of this alert: the `entity_id` of the `quality_owner`, in the form `owner-<uuid>`.
+- `owner_path` (String) The owner of this alert, as the `entity_id` of a `quality_owner` (`owner-<uuid>`).
 
 
 
@@ -415,7 +415,7 @@ Set exactly one of `disabled`, `stream`, `schedule`. (see [below for nested sche
 
 Required:
 
-- `cron` (String) Cron expression defining when ongoing alerts should be sent. Must be a valid cron expression (e.g., "0 9 * * MON" for every Monday at 9 AM).
+- `cron` (String) A cron expression that sets when the repeat notifications go out, for example `0 9 * * MON` for every Monday at 9 AM.
 
 
 <a id="nestedatt--schema_change--settings--ongoing--stream"></a>
@@ -466,7 +466,7 @@ Required:
 
 Required:
 
-- `owner_path` (String) The owner to notify: the `entity_id` of the `quality_owner`, in the form `owner-<uuid>`. The alert goes to the contacts of that owner.
+- `owner_path` (String) The owner to notify, as the `entity_id` of a `quality_owner` (`owner-<uuid>`). The alert goes to the contacts of that owner.
 
 
 <a id="nestedatt--schema_change--targets--slack"></a>
@@ -491,7 +491,7 @@ Required:
 
 Required:
 
-- `resolver_ql` (String) ResolverQL selection string, a more expressive alternative to `query` for selections it cannot express (e.g. lineage walks, column predicates). When set on write it takes precedence and `query` is ignored. On read it is echoed back verbatim for alerts authored via ResolverQL and empty for structured alerts, so writing a read response back unchanged preserves the authored form. See `rendered_resolver_ql` for the ResolverQL form of a structured alert.
+- `resolver_ql` (String) A ResolverQL query that selects the assets that can fire this alert. It can express lineage walks and column predicates. The provider compares two queries by what they compile to, so the same query in another text form is no change.
 
 
 <a id="nestedatt--schema_change--owner"></a>
@@ -499,7 +499,7 @@ Required:
 
 Required:
 
-- `owner_path` (String) The owner of this alert: the `entity_id` of the `quality_owner`, in the form `owner-<uuid>`.
+- `owner_path` (String) The owner of this alert, as the `entity_id` of a `quality_owner` (`owner-<uuid>`).
 
 
 
@@ -548,6 +548,6 @@ Import is supported using the following syntax:
 The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) can be used, for example:
 
 ```shell
-# Import an alert with its fqn.
+# Import an alert by its fqn.
 tofu import quality_alert.finance_issues finance.issues
 ```

@@ -1,4 +1,4 @@
-# Read a member of the workspace by email.
+# Look up a workspace member by email.
 data "quality_user" "alice" {
   email = "alice@example.com"
 }

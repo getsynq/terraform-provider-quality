@@ -3,24 +3,24 @@
 page_title: "quality_integration Resource - quality"
 subcategory: ""
 description: |-
-  Integration is a connection from Coalesce Quality to one of your data systems (a warehouse, database, or transformation tool).
-  Set exactly one type in config. A change of the type replaces the integration.
-  Each secret is a write-only attribute <field>_wo with a number <field>_wo_version. The state and the plan do not keep the secret. The provider sends a secret on create, and on an update only if its <field>_wo_version changed. To rotate a secret, set the new value and change the version. Write-only attributes need OpenTofu 1.11 or Terraform 1.11.
+  An integration connects Coalesce Quality to one of your data systems: a data warehouse, a database or a transformation tool.
+  Set exactly one type in config. Changing the type forces replacement.
+  Each secret is a write-only argument <field>_wo with a version number <field>_wo_version. OpenTofu does not keep the secret in the state or the plan. The provider sends a secret on create, and on update only when its <field>_wo_version changed. To rotate a secret, set the new value and change the version. Write-only arguments need OpenTofu 1.11 or Terraform 1.11.
   If the configuration does not set an attribute of config, the integration keeps the stored value. The API does not clear a stored value when an update omits it, so remove the value in the app.
-  Import an integration with its id. The import cannot read the secrets, so the first apply after the import sends each configured secret.
+  To import an integration, use its id. The import cannot read the secrets, so the first apply after the import sends each configured secret.
 ---
 
 # quality_integration (Resource)
 
-Integration is a connection from Coalesce Quality to one of your data systems (a warehouse, database, or transformation tool).
+An integration connects Coalesce Quality to one of your data systems: a data warehouse, a database or a transformation tool.
 
-Set exactly one type in `config`. A change of the type replaces the integration.
+Set exactly one type in `config`. Changing the type forces replacement.
 
-Each secret is a write-only attribute `<field>_wo` with a number `<field>_wo_version`. The state and the plan do not keep the secret. The provider sends a secret on create, and on an update only if its `<field>_wo_version` changed. To rotate a secret, set the new value and change the version. Write-only attributes need OpenTofu 1.11 or Terraform 1.11.
+Each secret is a write-only argument `<field>_wo` with a version number `<field>_wo_version`. OpenTofu does not keep the secret in the state or the plan. The provider sends a secret on create, and on update only when its `<field>_wo_version` changed. To rotate a secret, set the new value and change the version. Write-only arguments need OpenTofu 1.11 or Terraform 1.11.
 
 If the configuration does not set an attribute of `config`, the integration keeps the stored value. The API does not clear a stored value when an update omits it, so remove the value in the app.
 
-Import an integration with its `id`. The import cannot read the secrets, so the first apply after the import sends each configured secret.
+To import an integration, use its `id`. The import cannot read the secrets, so the first apply after the import sends each configured secret.
 
 ## Example Usage
 
@@ -30,8 +30,9 @@ variable "postgres_password" {
   sensitive = true
 }
 
-# A Postgres integration. The password is write-only: the state does not keep
-# it. To send a new password, change the password and password_wo_version.
+# A Postgres integration. The password is write-only, so it is not stored in
+# state. To send a new password, change both the password and
+# password_wo_version.
 resource "quality_integration" "orders_db" {
   title = "orders-db"
   config = {
@@ -61,11 +62,11 @@ resource "quality_integration" "orders_db" {
 
 ### Read-Only
 
-- `dialect` (String) The SQL dialect this integration understands — useful when writing SQL against it, such as custom monitors or reconciliation queries. Determined by the platform. UNSPECIFIED for integrations that are not data warehouses or databases.
+- `dialect` (String) The SQL dialect of the integration, for SQL that you write against it, such as custom monitors or reconciliation queries. The platform sets it. It is unspecified for an integration that is not a data warehouse or a database.
 
 Known values: `SQL_DIALECT_BIGQUERY`, `SQL_DIALECT_CLICKHOUSE`, `SQL_DIALECT_DATABRICKS`, `SQL_DIALECT_MYSQL`, `SQL_DIALECT_POSTGRESQL`, `SQL_DIALECT_REDSHIFT`, `SQL_DIALECT_SNOWFLAKE`, `SQL_DIALECT_DUCKDB`, `SQL_DIALECT_TRINO`, `SQL_DIALECT_MSSQL`, `SQL_DIALECT_ORACLE`, `SQL_DIALECT_ATHENA`, `SQL_DIALECT_FABRIC`, `SQL_DIALECT_DB2`.
-- `etag` (String) Opaque entity tag for optimistic concurrency. Pass it back as `UpdateIntegrationRequest.etag` / `DeleteIntegrationRequest.etag` to ensure you are modifying the version you last read; a mismatch is rejected with a 409 / ABORTED. The value is weak (prefixed `W/`) and opaque — do not parse it.
-- `id` (String) Server-assigned unique identifier (UUID). Use it to address the integration in `GetIntegration`, `UpdateIntegration`, `DeleteIntegration`, and the enable / disable / refresh / health RPCs.
+- `etag` (String) The version tag of the object at the last read. The provider sends it with each update and delete. If someone changed the object since that read, the API refuses the write and the apply fails. The value is opaque, so do not parse it.
+- `id` (String) The UUID of the integration, generated by the server. Use it to import the integration, and wherever an argument takes an integration id, for example the `connection_id` of the `quality_entity` data source.
 - `outputs` (Attributes) Server-generated outputs (read-only). Empty for types that produce none. (see [below for nested schema](#nestedatt--outputs))
 - `platform` (String) The data platform this integration connects to (for example POSTGRES, CLICKHOUSE, SNOWFLAKE). UNSPECIFIED for integrations that are not data warehouses or databases.
 
@@ -142,7 +143,7 @@ Optional:
 Optional:
 
 - `access_key_id` (String) AWS access key id (e.g. "AKIA...").
-- `secret_access_key_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) AWS secret access key. Write-only — masked on reads.
+- `secret_access_key_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The AWS secret access key. The API masks it on reads.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `secret_access_key_wo_version` changed.
 - `secret_access_key_wo_version` (Number) The version of `secret_access_key_wo`. The provider sends `secret_access_key_wo` on create, and on an update only if this number changed. To send `secret_access_key_wo` again, for example after a rotation of the secret, change this number.
@@ -161,7 +162,7 @@ Optional:
 
 Optional:
 
-- `database` (String) Database-level pattern. Only meaningful for warehouses that expose more than one database/catalog per connection — Snowflake & Trino (catalog), Databricks (catalog), Athena (Glue catalog), DuckDB (database). Ignored by single-database/-project connections (Postgres, Redshift, MSSQL, Oracle, BigQuery project) and by MySQL/ClickHouse, which filter their namespace at the schema level below. An integration the Coalesce Catalog extractor ingests matches this level on every platform, against the database the extractor names each object with: the project on BigQuery, whose key can see several, and each database of the server on SQL Server. On MySQL that database is always `def`, and a MySQL database is matched at the schema level.
+- `database` (String) A pattern for the database level. It applies only to warehouses with more than one database or catalog for each connection: Snowflake and Trino (catalog), Databricks (catalog), Athena (Glue catalog) and DuckDB (database). Connections with a single database or project (Postgres, Redshift, MSSQL, Oracle, the BigQuery project) ignore it. MySQL and ClickHouse also ignore it, as they filter at the schema level below. For an integration that the Coalesce Catalog extractor ingests, this level applies on every platform, to the database name that the extractor gives each object: the project on BigQuery, whose key can see several projects, and each database of the server on SQL Server. On MySQL that database is always `def`, and a MySQL database matches at the schema level.
 - `schema` (String) Schema-level pattern. The level directly above a table. Maps to: dataset in BigQuery; database (namespace) in MySQL & ClickHouse; schema in Postgres/Redshift/Snowflake/Trino/MSSQL; owner in Oracle.
 - `table` (String) Table or view name pattern.
 
@@ -171,7 +172,7 @@ Optional:
 
 Optional:
 
-- `database` (String) Database-level pattern. Only meaningful for warehouses that expose more than one database/catalog per connection — Snowflake & Trino (catalog), Databricks (catalog), Athena (Glue catalog), DuckDB (database). Ignored by single-database/-project connections (Postgres, Redshift, MSSQL, Oracle, BigQuery project) and by MySQL/ClickHouse, which filter their namespace at the schema level below. An integration the Coalesce Catalog extractor ingests matches this level on every platform, against the database the extractor names each object with: the project on BigQuery, whose key can see several, and each database of the server on SQL Server. On MySQL that database is always `def`, and a MySQL database is matched at the schema level.
+- `database` (String) A pattern for the database level. It applies only to warehouses with more than one database or catalog for each connection: Snowflake and Trino (catalog), Databricks (catalog), Athena (Glue catalog) and DuckDB (database). Connections with a single database or project (Postgres, Redshift, MSSQL, Oracle, the BigQuery project) ignore it. MySQL and ClickHouse also ignore it, as they filter at the schema level below. For an integration that the Coalesce Catalog extractor ingests, this level applies on every platform, to the database name that the extractor gives each object: the project on BigQuery, whose key can see several projects, and each database of the server on SQL Server. On MySQL that database is always `def`, and a MySQL database matches at the schema level.
 - `schema` (String) Schema-level pattern. The level directly above a table. Maps to: dataset in BigQuery; database (namespace) in MySQL & ClickHouse; schema in Postgres/Redshift/Snowflake/Trino/MSSQL; owner in Oracle.
 - `table` (String) Table or view name pattern.
 
@@ -187,14 +188,14 @@ Optional:
 - `authentication` (String) How Coalesce Quality authenticates to BigQuery. An integration that never set it uses a service account key. Switching to a keyless authentication removes the stored key.
 
 Known values: `BIGQUERY_AUTHENTICATION_SERVICE_ACCOUNT_KEY`, `BIGQUERY_AUTHENTICATION_IMPERSONATION`, `BIGQUERY_AUTHENTICATION_WORKSPACE_SERVICE_ACCOUNT`.
-- `blacklisted_datasets` (List of String) Dataset name patterns to exclude from ingestion. Mutually exclusive with `datasets` — when `datasets` is set, this is ignored.
+- `blacklisted_datasets` (List of String) Dataset name patterns to exclude from ingestion. If `datasets` is set, the server ignores this list.
 - `datasets` (List of String) Explicit list of datasets to scrape. When set, only these are queried (no project-level dataset listing needed). When empty, all visible datasets are discovered. Mutually exclusive with `blacklisted_datasets`.
 - `fetch_policy_tags` (Boolean) Resolve column policy tags to their taxonomy and tag names through the Data Catalog API. Needs the Data Catalog API enabled in the taxonomy's project and datacatalog.taxonomies.get. Off by default, as a denied call shows in the audit log. Without it a policy tag keeps its resource name.
 - `fetch_query_logs` (Boolean) Ingest BigQuery query logs from INFORMATION_SCHEMA.
 - `impersonated_service_account` (String) Email of your service account that Coalesce Quality impersonates, used with BIGQUERY_AUTHENTICATION_IMPERSONATION. Grant roles/iam.serviceAccountTokenCreator on it to the workspace service account.
 - `project_id` (String) Google Cloud project id containing the datasets to monitor.
 - `region` (String) Google Cloud region for the project (e.g. "us-central1", "EU").
-- `service_account_key_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Service-account key JSON, used with BIGQUERY_AUTHENTICATION_SERVICE_ACCOUNT_KEY. Write-only — masked on reads.
+- `service_account_key_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The service account key JSON, for `BIGQUERY_AUTHENTICATION_SERVICE_ACCOUNT_KEY`. The API masks it on reads.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `service_account_key_wo_version` changed.
 - `service_account_key_wo_version` (Number) The version of `service_account_key_wo`. The provider sends `service_account_key_wo` on create, and on an update only if this number changed. To send `service_account_key_wo` again, for example after a rotation of the secret, change this number.
@@ -208,11 +209,11 @@ Optional:
 - `additional_parameters` (Map of String) Additional connection parameters as key/value pairs (e.g. "max_execution_time": "30").
 - `audit_table_fqn` (String) Fully-qualified table for storing SQL test audit logs.
 - `cluster` (Attributes) How ClickHouse system tables are read. Omit to keep reading across a cluster named "default", which every ClickHouse Cloud service provides. (see [below for nested schema](#nestedatt--config--clickhouse--cluster))
-- `database_name` (String) Name this ClickHouse is published under, and the top element of every path and breadcrumb its tables appear in — `prod`, `staging`, `eu-analytics`. ClickHouse has no container above a database, so something has to name the service; left empty that is the connection host, which is correct but unreadable for a ClickHouse Cloud endpoint. It is not a database and does not restrict what is scraped. Changing it republishes every table under new paths, so pick one per service and keep it.
+- `database_name` (String) The name that this ClickHouse service is published under. It is the top element of every path and breadcrumb of its tables, for example `prod`, `staging` or `eu-analytics`. ClickHouse has no container above a database, so this name identifies the service. If it is empty, the connection host is used, which is correct but hard to read for a ClickHouse Cloud endpoint. It is not a database and does not limit what is scraped. A change publishes every table again under new paths, so choose one name for each service and keep it.
 - `default_dataset` (String) Database the connection opens with, so unqualified table names in a query resolve against it. It is not a scrape filter: metadata is read from system tables and covers every database the credentials can see, whatever this says.
 - `fetch_query_logs` (Boolean) Ingest query logs from system.query_log.
 - `host` (String) Host address or IP.
-- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Password. Write-only — masked on reads.
+- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The password. The API masks it on reads.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `password_wo_version` changed.
 - `password_wo_version` (Number) The version of `password_wo`. The provider sends `password_wo` on create, and on an update only if this number changed. To send `password_wo` again, for example after a rotation of the secret, change this number.
@@ -245,7 +246,7 @@ Optional:
 - `oauth_m2m` (Attributes) OAuth 2.0 machine-to-machine (service principal) auth.
 
 Set at most one of `token_wo`, `oauth_m2m`. (see [below for nested schema](#nestedatt--config--databricks--oauth_m2m))
-- `token_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Personal access token. Write-only — masked on reads.
+- `token_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The personal access token. The API masks it on reads.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `token_wo_version` changed.
 
@@ -261,7 +262,7 @@ Set at most one of `token_wo`, `oauth_m2m`.
 Optional:
 
 - `client_id` (String) OAuth client id of the service principal.
-- `client_secret_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) OAuth client secret. Write-only — masked on reads.
+- `client_secret_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The OAuth client secret. The API masks it on reads.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `client_secret_wo_version` changed.
 - `client_secret_wo_version` (Number) The version of `client_secret_wo`. The provider sends `client_secret_wo` on create, and on an update only if this number changed. To send `client_secret_wo` again, for example after a rotation of the secret, change this number.
@@ -280,7 +281,7 @@ Optional:
 - `database` (String) Database name or alias (DATABASE), as in `CONNECT TO <database>`.
 - `fetch_query_logs` (Boolean) Read query history from the package cache (MON_GET_PKG_CACHE_STMT). The authorization ID needs EXECUTE on that table function.
 - `hostname` (String) Host name or IP address of the Db2 server (HOSTNAME).
-- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Password of the authorization ID (PWD). Write-only, masked on reads.
+- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The password of the authorization ID (`PWD`). The API masks it on reads.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `password_wo_version` changed.
 - `password_wo_version` (Number) The version of `password_wo`. The provider sends `password_wo` on create, and on an update only if this number changed. To send `password_wo` again, for example after a rotation of the secret, change this number.
@@ -299,8 +300,8 @@ Optional:
 - `api_endpoint` (String) dbt Cloud API hostname without scheme (e.g. "cloud.getdbt.com", "emea.dbt.com"). Empty uses the multi-tenant default.
 - `default_database_instance` (String) Database instance identifier, required where database names are not globally unique (e.g. a Snowflake account).
 - `job_ids` (List of String) dbt Cloud jobs to track, by job id. Provide the full set on every update (the list is replaced, not merged). When empty, all jobs visible to the API token are tracked.
-- `project_id` (String) Project id used to generate asset identifiers. Use the same id for multiple projects that should be merged.
-- `token_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) dbt Cloud API token (service token recommended). Write-only — masked on reads; omit to keep the stored token, send a new value to rotate it.
+- `project_id` (String) The project id that the asset identifiers use. To merge several projects, give them the same id.
+- `token_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The dbt Cloud API token. A service token is recommended. The API masks it on reads. If an update omits it, the integration keeps the stored token.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `token_wo_version` changed.
 - `token_wo_version` (Number) The version of `token_wo`. The provider sends `token_wo` on create, and on an update only if this number changed. To send `token_wo` again, for example after a rotation of the secret, change this number.
@@ -311,7 +312,7 @@ Write-only: OpenTofu does not keep this value in the state or in the plan. It ne
 
 Optional:
 
-- `access_token_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) MotherDuck access token. Write-only — masked on reads.
+- `access_token_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The MotherDuck access token. The API masks it on reads.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `access_token_wo_version` changed.
 - `access_token_wo_version` (Number) The version of `access_token_wo`. The provider sends `access_token_wo` on create, and on an update only if this number changed. To send `access_token_wo` again, for example after a rotation of the secret, change this number.
@@ -324,12 +325,12 @@ Write-only: OpenTofu does not keep this value in the state or in the plan. It ne
 
 Optional:
 
-- `access_token_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Pre-acquired Entra OAuth access token for the SQL scope (https://database.windows.net/.default). When set, takes precedence over the service principal — for callers that mint their own token out of band (managed identity / workload-identity federation). Write-only — masked on reads.
+- `access_token_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) A pre-acquired Entra OAuth access token for the SQL scope (`https://database.windows.net/.default`). If set, it takes precedence over the service principal. Use it if you get your own token outside Coalesce Quality, for example with a managed identity or workload identity federation. The API masks it on reads.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `access_token_wo_version` changed.
 - `access_token_wo_version` (Number) The version of `access_token_wo`. The provider sends `access_token_wo` on create, and on an update only if this number changed. To send `access_token_wo` again, for example after a rotation of the secret, change this number.
 - `audit_table_fqn` (String) Fully-qualified table for storing SQL test audit logs, as a three-part [warehouse].[schema].[table]. The warehouse must be a Fabric Warehouse in the same workspace, not a read-only Lakehouse SQL analytics endpoint.
-- `database` (String) Default execution database — the context in which unqualified ad-hoc / monitor SQL resolves. Defaults to "master" (the always-present workspace entry point) when empty. Metadata reads and generated metrics SQL are fully database-qualified, so this only affects unqualified queries.
+- `database` (String) The default database for execution, in which unqualified ad-hoc and monitor SQL resolves. If it is empty, the default is `master`, the workspace entry point that always exists. Metadata reads and generated metrics SQL always name the database, so this setting affects only unqualified queries.
 - `fetch_query_logs` (Boolean) Fetch Fabric query history for cost attribution and SQL / column-level lineage. Management-plane reads only, no per-query billing.
 - `host` (String) Workspace SQL analytics endpoint host, e.g. "<workspace-id>.datawarehouse.fabric.microsoft.com".
 - `scope` (Attributes) Include/exclude scope filter. ScopeRule.database = Fabric database / warehouse, ScopeRule.schema = schema, ScopeRule.table = table / view. (see [below for nested schema](#nestedatt--config--fabric--scope))
@@ -348,7 +349,7 @@ Optional:
 
 Optional:
 
-- `database` (String) Database-level pattern. Only meaningful for warehouses that expose more than one database/catalog per connection — Snowflake & Trino (catalog), Databricks (catalog), Athena (Glue catalog), DuckDB (database). Ignored by single-database/-project connections (Postgres, Redshift, MSSQL, Oracle, BigQuery project) and by MySQL/ClickHouse, which filter their namespace at the schema level below. An integration the Coalesce Catalog extractor ingests matches this level on every platform, against the database the extractor names each object with: the project on BigQuery, whose key can see several, and each database of the server on SQL Server. On MySQL that database is always `def`, and a MySQL database is matched at the schema level.
+- `database` (String) A pattern for the database level. It applies only to warehouses with more than one database or catalog for each connection: Snowflake and Trino (catalog), Databricks (catalog), Athena (Glue catalog) and DuckDB (database). Connections with a single database or project (Postgres, Redshift, MSSQL, Oracle, the BigQuery project) ignore it. MySQL and ClickHouse also ignore it, as they filter at the schema level below. For an integration that the Coalesce Catalog extractor ingests, this level applies on every platform, to the database name that the extractor gives each object: the project on BigQuery, whose key can see several projects, and each database of the server on SQL Server. On MySQL that database is always `def`, and a MySQL database matches at the schema level.
 - `schema` (String) Schema-level pattern. The level directly above a table. Maps to: dataset in BigQuery; database (namespace) in MySQL & ClickHouse; schema in Postgres/Redshift/Snowflake/Trino/MSSQL; owner in Oracle.
 - `table` (String) Table or view name pattern.
 
@@ -358,7 +359,7 @@ Optional:
 
 Optional:
 
-- `database` (String) Database-level pattern. Only meaningful for warehouses that expose more than one database/catalog per connection — Snowflake & Trino (catalog), Databricks (catalog), Athena (Glue catalog), DuckDB (database). Ignored by single-database/-project connections (Postgres, Redshift, MSSQL, Oracle, BigQuery project) and by MySQL/ClickHouse, which filter their namespace at the schema level below. An integration the Coalesce Catalog extractor ingests matches this level on every platform, against the database the extractor names each object with: the project on BigQuery, whose key can see several, and each database of the server on SQL Server. On MySQL that database is always `def`, and a MySQL database is matched at the schema level.
+- `database` (String) A pattern for the database level. It applies only to warehouses with more than one database or catalog for each connection: Snowflake and Trino (catalog), Databricks (catalog), Athena (Glue catalog) and DuckDB (database). Connections with a single database or project (Postgres, Redshift, MSSQL, Oracle, the BigQuery project) ignore it. MySQL and ClickHouse also ignore it, as they filter at the schema level below. For an integration that the Coalesce Catalog extractor ingests, this level applies on every platform, to the database name that the extractor gives each object: the project on BigQuery, whose key can see several projects, and each database of the server on SQL Server. On MySQL that database is always `def`, and a MySQL database matches at the schema level.
 - `schema` (String) Schema-level pattern. The level directly above a table. Maps to: dataset in BigQuery; database (namespace) in MySQL & ClickHouse; schema in Postgres/Redshift/Snowflake/Trino/MSSQL; owner in Oracle.
 - `table` (String) Table or view name pattern.
 
@@ -370,7 +371,7 @@ Optional:
 Optional:
 
 - `client_id` (String) Entra application (client) ID of the service principal.
-- `client_secret_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Service principal client secret. Write-only — masked on reads.
+- `client_secret_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The client secret of the service principal. The API masks it on reads.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `client_secret_wo_version` changed.
 - `client_secret_wo_version` (Number) The version of `client_secret_wo`. The provider sends `client_secret_wo` on create, and on an update only if this number changed. To send `client_secret_wo` again, for example after a rotation of the secret, change this number.
@@ -388,7 +389,7 @@ Optional:
 - `encrypt` (String) Encryption mode: "true" (default, required for Azure SQL), "false", "disable".
 - `fetch_query_logs` (Boolean) Ingest query logs from Query Store (must be enabled on the database; Azure SQL has it on by default).
 - `host` (String) Hostname or IP (Azure SQL e.g. "yourserver.database.windows.net").
-- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Login password. Write-only — masked on reads.
+- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The login password. The API masks it on reads.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `password_wo_version` changed.
 - `password_wo_version` (Number) The version of `password_wo`. The provider sends `password_wo` on create, and on an update only if this number changed. To send `password_wo` again, for example after a rotation of the secret, change this number.
@@ -410,7 +411,7 @@ Optional:
 
 Optional:
 
-- `database` (String) Database-level pattern. Only meaningful for warehouses that expose more than one database/catalog per connection — Snowflake & Trino (catalog), Databricks (catalog), Athena (Glue catalog), DuckDB (database). Ignored by single-database/-project connections (Postgres, Redshift, MSSQL, Oracle, BigQuery project) and by MySQL/ClickHouse, which filter their namespace at the schema level below. An integration the Coalesce Catalog extractor ingests matches this level on every platform, against the database the extractor names each object with: the project on BigQuery, whose key can see several, and each database of the server on SQL Server. On MySQL that database is always `def`, and a MySQL database is matched at the schema level.
+- `database` (String) A pattern for the database level. It applies only to warehouses with more than one database or catalog for each connection: Snowflake and Trino (catalog), Databricks (catalog), Athena (Glue catalog) and DuckDB (database). Connections with a single database or project (Postgres, Redshift, MSSQL, Oracle, the BigQuery project) ignore it. MySQL and ClickHouse also ignore it, as they filter at the schema level below. For an integration that the Coalesce Catalog extractor ingests, this level applies on every platform, to the database name that the extractor gives each object: the project on BigQuery, whose key can see several projects, and each database of the server on SQL Server. On MySQL that database is always `def`, and a MySQL database matches at the schema level.
 - `schema` (String) Schema-level pattern. The level directly above a table. Maps to: dataset in BigQuery; database (namespace) in MySQL & ClickHouse; schema in Postgres/Redshift/Snowflake/Trino/MSSQL; owner in Oracle.
 - `table` (String) Table or view name pattern.
 
@@ -420,7 +421,7 @@ Optional:
 
 Optional:
 
-- `database` (String) Database-level pattern. Only meaningful for warehouses that expose more than one database/catalog per connection — Snowflake & Trino (catalog), Databricks (catalog), Athena (Glue catalog), DuckDB (database). Ignored by single-database/-project connections (Postgres, Redshift, MSSQL, Oracle, BigQuery project) and by MySQL/ClickHouse, which filter their namespace at the schema level below. An integration the Coalesce Catalog extractor ingests matches this level on every platform, against the database the extractor names each object with: the project on BigQuery, whose key can see several, and each database of the server on SQL Server. On MySQL that database is always `def`, and a MySQL database is matched at the schema level.
+- `database` (String) A pattern for the database level. It applies only to warehouses with more than one database or catalog for each connection: Snowflake and Trino (catalog), Databricks (catalog), Athena (Glue catalog) and DuckDB (database). Connections with a single database or project (Postgres, Redshift, MSSQL, Oracle, the BigQuery project) ignore it. MySQL and ClickHouse also ignore it, as they filter at the schema level below. For an integration that the Coalesce Catalog extractor ingests, this level applies on every platform, to the database name that the extractor gives each object: the project on BigQuery, whose key can see several projects, and each database of the server on SQL Server. On MySQL that database is always `def`, and a MySQL database matches at the schema level.
 - `schema` (String) Schema-level pattern. The level directly above a table. Maps to: dataset in BigQuery; database (namespace) in MySQL & ClickHouse; schema in Postgres/Redshift/Snowflake/Trino/MSSQL; owner in Oracle.
 - `table` (String) Table or view name pattern.
 
@@ -434,7 +435,7 @@ Optional:
 
 - `audit_table_fqn` (String) Fully-qualified table for storing SQL test audit logs.
 - `host` (String) Host address or IP.
-- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Password. Write-only — masked on reads.
+- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The password. The API masks it on reads.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `password_wo_version` changed.
 - `password_wo_version` (Number) The version of `password_wo`. The provider sends `password_wo` on create, and on an update only if this number changed. To send `password_wo` again, for example after a rotation of the secret, change this number.
@@ -450,7 +451,7 @@ Optional:
 - `audit_table_fqn` (String) Fully-qualified table for storing SQL test audit logs.
 - `fetch_query_logs` (Boolean) Ingest query logs (V$SQL by default, DBA_HIST with the Diagnostics Pack).
 - `host` (String) Host address or IP (OCI Autonomous DB e.g. "adb.eu-frankfurt-1.oraclecloud.com").
-- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Password. Write-only — masked on reads.
+- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The password. The API masks it on reads.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `password_wo_version` changed.
 - `password_wo_version` (Number) The version of `password_wo`. The provider sends `password_wo` on create, and on an update only if this number changed. To send `password_wo` again, for example after a rotation of the secret, change this number.
@@ -470,7 +471,7 @@ Optional:
 - `audit_table_fqn` (String) Table name for storing SQL test audit logs (e.g., 'sql_test_audit'). Auto-creation quotes the value as a single identifier, so a schema-qualified name only works against a table you have created yourself.
 - `database` (String) Database to connect to and ingest metadata from.
 - `host` (String) Host address or IP.
-- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Password. Write-only — masked on reads.
+- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The password. The API masks it on reads.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `password_wo_version` changed.
 - `password_wo_version` (Number) The version of `password_wo`. The provider sends `password_wo` on create, and on an update only if this number changed. To send `password_wo` again, for example after a rotation of the secret, change this number.
@@ -488,7 +489,7 @@ Optional:
 - `fetch_query_logs` (Boolean) Ingest query logs from system views.
 - `freshness_from_query_logs` (Boolean) Estimate table freshness from query logs (SYS_QUERY_DETAIL).
 - `host` (String) Cluster endpoint hostname.
-- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Password. Write-only — masked on reads.
+- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The password. The API masks it on reads.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `password_wo_version` changed.
 - `password_wo_version` (Number) The version of `password_wo`. The provider sends `password_wo` on create, and on an update only if this number changed. To send `password_wo` again, for example after a rotation of the secret, change this number.
@@ -523,7 +524,7 @@ The value is a Go duration, for example `90s` or `1h30m`.
 
 Set at most one of `password_wo`, `key_pair`. (see [below for nested schema](#nestedatt--config--snowflake--key_pair))
 - `no_get_ddl` (Boolean) Skip GET_DDL for table definitions (use query logs instead).
-- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Password. Write-only — masked on reads.
+- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The password. The API masks it on reads.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `password_wo_version` changed.
 
@@ -539,15 +540,15 @@ Set at most one of `password_wo`, `key_pair`.
 
 Optional:
 
-- `private_key_passphrase_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Optional passphrase for an encrypted private key. Write-only — masked on reads.
+- `private_key_passphrase_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The passphrase of an encrypted private key, if it has one. The API masks it on reads.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `private_key_passphrase_wo_version` changed.
 - `private_key_passphrase_wo_version` (Number) The version of `private_key_passphrase_wo`. The provider sends `private_key_passphrase_wo` on create, and on an update only if this number changed. To send `private_key_passphrase_wo` again, for example after a rotation of the secret, change this number.
-- `private_key_secret_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) PEM-encoded private key (PKCS#8). Write-only — masked on reads. Required when using key-pair auth.
+- `private_key_secret_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The PEM-encoded private key (PKCS#8). Required for key-pair authentication. The API masks it on reads.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `private_key_secret_wo_version` changed.
 - `private_key_secret_wo_version` (Number) The version of `private_key_secret_wo`. The provider sends `private_key_secret_wo` on create, and on an update only if this number changed. To send `private_key_secret_wo` again, for example after a rotation of the secret, change this number.
-- `public_key` (String) Public key corresponding to the private key. For a Coalesce Quality–managed key pair this is returned so you can register it on the Snowflake user; when you supply your own key it is optional.
+- `public_key` (String) The public key of the private key. For a key pair that Coalesce Quality manages, the API returns it, so that you can register it on the Snowflake user. If you supply your own key, it is optional.
 
 
 
@@ -565,7 +566,7 @@ Optional:
 - `no_materialized_views` (Boolean) Disable fetching materialized views from system.metadata.materialized_views.
 - `no_show_create_table` (Boolean) Disable SHOW CREATE TABLE for table DDL.
 - `no_show_create_view` (Boolean) Disable SHOW CREATE VIEW for view DDL.
-- `port` (Number) Port (leave unset for the driver default — typically 443 for HTTPS, 8080 for HTTP).
+- `port` (Number) The port. If it is not set, the driver default applies, typically 443 for HTTPS and 8080 for HTTP.
 - `use_plaintext` (Boolean) Use plaintext HTTP instead of HTTPS. Only enable when SSL is unsupported or the connection is otherwise secured (e.g. a VPN).
 
 <a id="nestedatt--config--trino--basic"></a>
@@ -573,7 +574,7 @@ Optional:
 
 Optional:
 
-- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Trino password. Write-only — masked on reads.
+- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The Trino password. The API masks it on reads.
 
 Write-only: OpenTofu does not keep this value in the state or in the plan. It needs OpenTofu 1.11 or Terraform 1.11. The provider sends it on create, and on an update only if `password_wo_version` changed.
 - `password_wo_version` (Number) The version of `password_wo`. The provider sends `password_wo` on create, and on an update only if this number changed. To send `password_wo` again, for example after a rotation of the secret, change this number.
@@ -622,7 +623,7 @@ Optional:
 
 Optional:
 
-- `public_key` (String) Public key (PEM) to register on the Snowflake user when authenticating with a Coalesce Quality–managed key pair. Empty when you supply your own credentials.
+- `public_key` (String) The public key (PEM) to register on the Snowflake user, for a key pair that Coalesce Quality manages. It is empty if you supply your own credentials.
 
 ## Import
 
@@ -631,7 +632,7 @@ Import is supported using the following syntax:
 The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) can be used, for example:
 
 ```shell
-# Import an integration with its id (a UUID). The first apply after the import
-# sends each configured secret.
+# Import an integration by its id (a UUID). The first apply after the import
+# sends every configured secret.
 tofu import quality_integration.orders_db 2c4e6a80-1b3d-4f5a-8c7e-9d0f1a2b3c4d
 ```

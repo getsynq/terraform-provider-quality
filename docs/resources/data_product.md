@@ -3,34 +3,34 @@
 page_title: "quality_data_product Resource - quality"
 subcategory: ""
 description: |-
-  A data product: a named, owned grouping of data assets that share a purpose, with a membership definition, a priority and an optional folder.
-  Import a data product with its id. The provider does not import or change a data product that another tool manages or that an integration syncs.
-  The provider compares the definition by its content. The order of the parts has no effect. Two query parts are equal if their canonical texts are equal. If the configuration does not set definition or priority, the provider keeps the stored value. If the configuration does not set description or folder, the provider clears it.
+  A data product is a named, owned group of assets that share a purpose. It has a membership definition, a priority and an optional folder.
+  To import a data product, use its id. The provider does not import or change a data product that another tool manages or that an integration syncs.
+  The provider compares definition by content: the order of the parts does not matter, and two query parts are equal if their canonical texts are equal. If the configuration does not set definition or priority, the provider keeps the stored value. If it does not set description or folder, the provider clears that value.
 ---
 
 # quality_data_product (Resource)
 
-A data product: a named, owned grouping of data assets that share a purpose, with a membership definition, a priority and an optional folder.
+A data product is a named, owned group of assets that share a purpose. It has a membership definition, a priority and an optional folder.
 
-Import a data product with its `id`. The provider does not import or change a data product that another tool manages or that an integration syncs.
+To import a data product, use its `id`. The provider does not import or change a data product that another tool manages or that an integration syncs.
 
-The provider compares the `definition` by its content. The order of the parts has no effect. Two `query` parts are equal if their canonical texts are equal. If the configuration does not set `definition` or `priority`, the provider keeps the stored value. If the configuration does not set `description` or `folder`, the provider clears it.
+The provider compares `definition` by content: the order of the parts does not matter, and two `query` parts are equal if their canonical texts are equal. If the configuration does not set `definition` or `priority`, the provider keeps the stored value. If it does not set `description` or `folder`, the provider clears that value.
 
 ## Example Usage
 
 ```terraform
-# The folder of the schema FINANCE, as the catalog shows it.
+# The folder of the FINANCE schema, as shown in the catalog.
 data "quality_folder" "finance" {
   full_name = ["snowflake-prod", "ANALYTICS", "FINANCE"]
 }
 
-# The entity id of a pinned table comes from a lookup.
+# Look up the entity id of a table to pin.
 data "quality_entity" "orders" {
   sql_fqn = "analytics.reporting.orders"
 }
 
-# A data product with the assets in the schema FINANCE and one pinned table.
-# An asset is a member if it matches one part.
+# A data product with the assets in the FINANCE schema and one pinned table.
+# An asset is a member if it matches any part.
 resource "quality_data_product" "finance" {
   title       = "Finance reporting"
   description = "The tables and models of the monthly finance report."
@@ -44,7 +44,7 @@ resource "quality_data_product" "finance" {
   }
 }
 
-# The owner of the data product gets the alerts about its assets.
+# The owner of the data product receives alerts about its assets.
 resource "quality_owner" "finance" {
   title = "Finance analytics"
   contacts = [
@@ -69,21 +69,21 @@ resource "quality_ownership" "finance" {
 
 ### Optional
 
-- `definition` (Attributes) The membership definition. Omitted when a read requests `exclude_definition`. (see [below for nested schema](#nestedatt--definition))
+- `definition` (Attributes) The membership definition: the parts that select the assets of the data product. If the configuration does not set it, the provider keeps the stored definition. (see [below for nested schema](#nestedatt--definition))
 - `description` (String) Optional longer description.
 - `folder` (String) Optional free-text folder used to group products in the UI.
-- `priority` (String) Priority. Omit to keep the existing priority.
+- `priority` (String) The priority of the data product. If the configuration does not set it, the provider keeps the stored priority.
 
 Known values: `PRIORITY_P3`, `PRIORITY_P2`, `PRIORITY_P1`.
 
 ### Read-Only
 
-- `config_namespace` (String) The namespace of the configuration-as-code config that writes this data product. Unset for a data product that no config writes. A write that names another namespace fails (see `UpsertRequest.config_namespace`). The namespace `opentofu` is for the OpenTofu and Terraform provider. The namespace `app` is for a data product that a user detached from its config in the app.
+- `config_namespace` (String) The config namespace of the tool that manages this data product. It is empty if no tool manages the data product. A write with a different namespace fails. `opentofu` is the namespace of this provider. `app` marks a data product that a user detached from its configuration in the app.
 
-The provider always writes `opentofu`. After the import of an object with no config namespace, the plan shows this change once.
-- `entity_id` (String) The opaque entity id of the data product. The server makes it. Do not construct or change it. Other Coalesce Quality APIs take it as a reference to the data product.
-- `etag` (String) Entity tag for optimistic concurrency: pass back on Upsert / Delete / definition writes to guard against overwriting a concurrent change. Form: `W/"<id>-<version>"`. Opaque — do not parse.
-- `id` (String) Opaque id of the data product (a UUID). Supplied by the caller on create, which makes Upsert idempotent.
+The provider always writes `opentofu`. If you import an object that has no config namespace, the next plan shows one update that sets it.
+- `entity_id` (String) The opaque entity id of the data product, generated by the server. Never build or change it. Other Coalesce Quality APIs use it to refer to the data product.
+- `etag` (String) The version tag of the object at the last read. The provider sends it with each update and delete. If someone changed the object since that read, the API refuses the write and the apply fails. The value is opaque, so do not parse it.
+- `id` (String) The UUID of the data product. The provider generates it on create. Use it to import the data product, and as the `dataproduct_id` of a `quality_ownership` or of a domain part.
 
 <a id="nestedatt--definition"></a>
 ### Nested Schema for `definition`
@@ -97,7 +97,7 @@ Optional:
 
 Optional:
 
-- `entity_id` (String) The opaque entity id of one asset. Get it from the `id` of the `quality_entity` data source. Do not construct or change an entity id.
+- `entity_id` (String) The opaque entity id of one asset. Get it from the `id` of the `quality_entity` data source. Never build or change an entity id yourself.
 
 Set exactly one of `entity_id`, `query`.
 - `query` (Attributes) Select assets by a query.
@@ -109,7 +109,7 @@ Set exactly one of `entity_id`, `query`. (see [below for nested schema](#nesteda
 
 Optional:
 
-- `resolver_ql` (String) WRITE (option A). The query in resolver query language.
+- `resolver_ql` (String) A ResolverQL query that selects the assets. The `resolver_ql` attribute of the `quality_entity`, `quality_entities`, `quality_folder` and `quality_connection` data sources fits here. The provider compares two queries by what they compile to, so the same query in another text form is no change.
 
 ## Import
 
@@ -118,6 +118,6 @@ Import is supported using the following syntax:
 The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) can be used, for example:
 
 ```shell
-# Import a data product with its id (a UUID).
+# Import a data product by its id (a UUID).
 tofu import quality_data_product.finance 3e9c6f41-5a7d-4f8e-b1a2-cd3e4f506172
 ```

@@ -1,4 +1,4 @@
-# Find an integration by its title, as the app shows it.
+# Look up an integration by the title shown in the app.
 data "quality_connection" "dbt" {
   title = "dbt analytics"
 }
@@ -10,7 +10,7 @@ resource "quality_owner" "analytics" {
   ]
 }
 
-# All the assets of the integration belong to the owner.
+# Assign every asset of the integration to the owner.
 resource "quality_ownership" "dbt" {
   owner_id = quality_owner.analytics.id
   selection = {
@@ -21,7 +21,7 @@ resource "quality_ownership" "dbt" {
   }
 }
 
-# Give the id of the integration to a lookup by SQL name.
+# Pass the integration id to an asset lookup by SQL name.
 data "quality_connection" "warehouse" {
   title = "snowflake-prod"
 }
@@ -31,7 +31,7 @@ data "quality_entity" "orders" {
   connection_id = data.quality_connection.warehouse.id
 }
 
-# Show a warning if the integration is not the data platform that the
+# Show a warning if the integration is on a different data platform than the
 # configuration expects.
 check "warehouse_platform" {
   assert {

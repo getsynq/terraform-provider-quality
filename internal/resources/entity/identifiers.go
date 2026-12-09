@@ -31,7 +31,7 @@ var arms = []arm{
 	{"redshift_table", "A Redshift table.", map[string]string{
 		"cluster": "The host of the Redshift endpoint, as in the connection, for example " +
 			"`my-cluster.abc123.eu-west-1.redshift.amazonaws.com`. The server ignores a port suffix. " +
-			"The cluster name alone is not sufficient.",
+			"The cluster name alone is not enough.",
 		"database": "The Redshift database.",
 		"schema":   "The Redshift schema.",
 		"table":    "The Redshift table.",
@@ -89,8 +89,8 @@ var arms = []arm{
 		"database":     "The Fabric warehouse or lakehouse.",
 		"schema":       "The schema in the database.",
 		"table":        "The table or view.",
-		"workspace_id": "The Fabric workspace GUID. Optional: it does not change how the identifier resolves.",
-		"tenant_id":    "The Entra (Azure AD) tenant GUID. Optional: it does not change how the identifier resolves.",
+		"workspace_id": "The Fabric workspace GUID. Optional. It does not change how the identifier resolves.",
+		"tenant_id":    "The Entra (Azure AD) tenant GUID. Optional. It does not change how the identifier resolves.",
 	}},
 	{"db2_table", "An IBM Db2 LUW table or view.", map[string]string{
 		"host":     "The host name of the Db2 server.",

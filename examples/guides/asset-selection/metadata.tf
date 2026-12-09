@@ -1,4 +1,4 @@
-# The assets with the annotation "tier" and the value "gold".
+# Assets that have the annotation "tier" with the value "gold".
 resource "quality_ownership" "gold" {
   owner_id = quality_owner.data_platform.id
   selection = {
@@ -9,7 +9,7 @@ resource "quality_ownership" "gold" {
   }
 }
 
-# The certified assets.
+# Assets marked as certified.
 resource "quality_ownership" "certified" {
   owner_id = quality_owner.data_platform.id
   selection = {
@@ -20,7 +20,7 @@ resource "quality_ownership" "certified" {
   }
 }
 
-# The assets of a schema, without the deprecated assets.
+# The assets of a schema, excluding deprecated assets.
 resource "quality_ownership" "finance_current" {
   owner_id = quality_owner.data_platform.id
   selection = {
@@ -31,7 +31,7 @@ resource "quality_ownership" "finance_current" {
   }
 }
 
-# The assets of one data platform.
+# All assets on one data platform.
 resource "quality_ownership" "snowflake" {
   owner_id = quality_owner.data_platform.id
   selection = {
@@ -42,7 +42,7 @@ resource "quality_ownership" "snowflake" {
   }
 }
 
-# The assets of one type.
+# All assets of one type.
 resource "quality_ownership" "tables" {
   owner_id = quality_owner.data_platform.id
   selection = {
@@ -53,7 +53,7 @@ resource "quality_ownership" "tables" {
   }
 }
 
-# The assets with one trait. The trait "is_monitorable" selects each asset
+# Assets that have a trait. The "is_monitorable" trait selects every asset
 # that a monitor can run on.
 resource "quality_ownership" "monitorable" {
   owner_id = quality_owner.data_platform.id
@@ -65,7 +65,7 @@ resource "quality_ownership" "monitorable" {
   }
 }
 
-# The assets with the column "customer_id".
+# Assets that have a "customer_id" column.
 resource "quality_ownership" "customer_data" {
   owner_id = quality_owner.data_platform.id
   selection = {

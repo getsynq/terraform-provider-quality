@@ -1,9 +1,9 @@
-# One pinned table: the entity id comes from a lookup.
+# One pinned table, with the entity id from a lookup.
 data "quality_entity" "orders" {
   sql_fqn = "analytics.finance.orders"
 }
 
-# Many pinned tables in one lookup.
+# Several pinned tables from a single lookup.
 locals {
   finance_tables = [
     "analytics.finance.invoices",

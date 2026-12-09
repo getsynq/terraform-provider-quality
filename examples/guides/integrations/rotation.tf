@@ -3,8 +3,8 @@ variable "dbt_cloud_token" {
   sensitive = true
 }
 
-# To rotate the token: set the new token in the variable, then increase
-# token_wo_version. The plan shows only the change of the version.
+# To rotate the token, set the new token in the variable and increase
+# token_wo_version. The plan shows only the version change.
 resource "quality_integration" "dbt_cloud" {
   title = "dbt-cloud"
   config = {

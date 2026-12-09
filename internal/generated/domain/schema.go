@@ -33,7 +33,7 @@ func Schema() schema.Schema {
 		Description: "A data domain: a named area of ownership that groups the assets, data products and sub-domains belonging to one part of the business.\n\nDomains form a hierarchy through `parent_id`, and a parent's membership includes everything its sub-domains contain.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
-				Description:   "Opaque id of the domain (a UUID). Supplied by the caller on create, which makes Upsert idempotent. This is the value to pass wherever another API accepts a domain reference (for example the `in_domain` query operand).",
+				Description:   "The UUID of the domain. The provider generates it on create. Use it to import the domain, as the `parent_id` of a sub-domain, and wherever another API takes a domain reference, for example the `in_domain` query operand.",
 				Computed:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
@@ -50,18 +50,18 @@ func Schema() schema.Schema {
 				Optional:    true,
 			},
 			"definition": schema.SingleNestedAttribute{
-				Description:   "The membership definition. Omitted when a read requests `exclude_definition`.",
+				Description:   "The membership definition: the parts that select the assets of the domain. If the configuration does not set it, the provider keeps the stored definition.",
 				Optional:      true,
 				Computed:      true,
 				Attributes:    DomainDefinitionAttributes(),
 				PlanModifiers: []planmodifier.Object{objectplanmodifier.UseStateForUnknown()},
 			},
 			"etag": schema.StringAttribute{
-				Description: "Entity tag for optimistic concurrency: pass back on Upsert / Delete / definition writes to guard against overwriting a concurrent change. Form: `W/\"<id>-<version>\"`. Opaque — do not parse.",
+				Description: "The version tag of the object at the last read. The provider sends it with each update and delete. If someone changed the object since that read, the API refuses the write and the apply fails. The value is opaque, so do not parse it.",
 				Computed:    true,
 			},
 			"config_namespace": schema.StringAttribute{
-				Description: "The namespace of the configuration-as-code config that writes this domain. Unset for a domain that no config writes. A write that names another namespace fails (see `UpsertRequest.config_namespace`). The namespace `opentofu` is for the OpenTofu and Terraform provider. The namespace `app` is for a domain that a user detached from its config in the app.",
+				Description: "The config namespace of the tool that manages this domain. It is empty if no tool manages the domain. A write with a different namespace fails. `opentofu` is the namespace of this provider. `app` marks a domain that a user detached from its configuration in the app.",
 				Computed:    true,
 			},
 		},
@@ -147,7 +147,7 @@ func (m *Model) FromProto(ctx context.Context, msg *domainsv2.Domain) diag.Diagn
 func DomainQueryAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"resolver_ql": schema.StringAttribute{
-			Description: "WRITE (option A). The query in resolver query language.",
+			Description: "A ResolverQL query that selects the assets. The `resolver_ql` attribute of the `quality_entity`, `quality_entities`, `quality_folder` and `quality_connection` data sources fits here. The provider compares two queries by what they compile to, so the same query in another text form is no change.",
 			Optional:    true,
 			Computed:    true,
 			CustomType:  common.ResolverQLType{},
@@ -220,16 +220,16 @@ func DomainQueryObjectFromProto(ctx context.Context, msg *domainsv2.DomainQuery)
 func DomainDefinitionPartAttributes() map[string]schema.Attribute {
 	return map[string]schema.Attribute{
 		"entity_id": schema.StringAttribute{
-			Description: "The opaque entity id of one asset. Get it from the `id` of the `quality_entity` data source. Do not construct or change an entity id.\n\nSet exactly one of `entity_id`, `dataproduct_id`, `domain_id`, `query`.",
+			Description: "The opaque entity id of one asset. Get it from the `id` of the `quality_entity` data source. Never build or change an entity id yourself.\n\nSet exactly one of `entity_id`, `dataproduct_id`, `domain_id`, `query`.",
 			Optional:    true,
 			Validators:  []validator.String{stringvalidator.ExactlyOneOf(path.MatchRelative().AtParent().AtName("dataproduct_id"), path.MatchRelative().AtParent().AtName("domain_id"), path.MatchRelative().AtParent().AtName("query"))},
 		},
 		"dataproduct_id": schema.StringAttribute{
-			Description: "All assets of one data product. Set the `id` of the `quality_data_product`.\n\nSet exactly one of `entity_id`, `dataproduct_id`, `domain_id`, `query`.",
+			Description: "Selects all assets of one data product. Set it to the `id` of a `quality_data_product`.\n\nSet exactly one of `entity_id`, `dataproduct_id`, `domain_id`, `query`.",
 			Optional:    true,
 		},
 		"domain_id": schema.StringAttribute{
-			Description: "All assets of another domain. Set the `id` of the `quality_domain`.\n\nSet exactly one of `entity_id`, `dataproduct_id`, `domain_id`, `query`.",
+			Description: "Selects all assets of another domain. Set it to the `id` of a `quality_domain`.\n\nSet exactly one of `entity_id`, `dataproduct_id`, `domain_id`, `query`.",
 			Optional:    true,
 		},
 		"query": schema.SingleNestedAttribute{

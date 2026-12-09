@@ -5,8 +5,8 @@ resource "quality_owner" "finance" {
   ]
 }
 
-# The configuration sets only "severities" in "alert". The other alert fields,
-# for example "is_disabled", keep the value that a person sets in the app.
+# The configuration sets only "severities" in "alert". Other alert fields,
+# such as "is_disabled", keep whatever value someone sets in the app.
 resource "quality_ownership" "finance" {
   owner_id = quality_owner.finance.id
   selection = {

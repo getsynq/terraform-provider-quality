@@ -47,12 +47,14 @@ func (r *dataproductResource) Metadata(_ context.Context, req resource.MetadataR
 
 func (r *dataproductResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = common.WithNamespacePlan(gen.Schema())
-	resp.Schema.Description += "\n\nImport a data product with its `id`. The provider does not import or change " +
-		"a data product that another tool manages or that an integration syncs.\n\n" +
-		"The provider compares the `definition` by its content. The order of the parts has no effect. " +
-		"Two `query` parts are equal if their canonical texts are equal. " +
+	resp.Schema.Description = "A data product is a named, owned group of assets that share a purpose. " +
+		"It has a membership definition, a priority and an optional folder.\n\n" +
+		"To import a data product, use its `id`. The provider does not import or change a data product that " +
+		"another tool manages or that an integration syncs.\n\n" +
+		"The provider compares `definition` by content: the order of the parts does not matter, and two `query` " +
+		"parts are equal if their canonical texts are equal. " +
 		"If the configuration does not set `definition` or `priority`, the provider keeps the stored value. " +
-		"If the configuration does not set `description` or `folder`, the provider clears it."
+		"If it does not set `description` or `folder`, the provider clears that value."
 }
 
 func (r *dataproductResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {

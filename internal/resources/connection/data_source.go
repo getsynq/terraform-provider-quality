@@ -43,17 +43,17 @@ func (d *dataSource) Metadata(_ context.Context, req datasource.MetadataRequest,
 
 func (d *dataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Finds an integration of the Coalesce Quality workspace by its title, for example a data warehouse " +
-			"or a dbt project. It gives the id of the integration and a ResolverQL text that selects its assets. " +
-			"If no integration has the title, or more than one, the read fails and lists the titles.",
+		Description: "Looks up an integration of the Coalesce Quality workspace by its title, for example a data " +
+			"warehouse or a dbt project. It returns the id of the integration and a ResolverQL query that selects " +
+			"its assets. If no integration has the title, or more than one has it, the read fails and lists the titles.",
 		Attributes: map[string]schema.Attribute{
 			"title": schema.StringAttribute{
 				Required:    true,
-				Description: "The title of the integration, as the app shows it. The title is case-sensitive.",
+				Description: "The title of the integration as the app shows it. It is case-sensitive.",
 			},
 			"id": schema.StringAttribute{
 				Computed: true,
-				Description: "The id of the integration. Give it to a `connection_id` attribute, " +
+				Description: "The id of the integration. Use it in a `connection_id` argument, " +
 					"for example of `quality_entity`.",
 			},
 			"platform": schema.StringAttribute{
@@ -63,7 +63,7 @@ func (d *dataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp 
 			},
 			"resolver_ql": schema.StringAttribute{
 				Computed: true,
-				Description: "A ResolverQL text that selects the assets of the integration. Give it to the `resolver_ql` " +
+				Description: "A ResolverQL query that selects the assets of the integration. Use it as the `resolver_ql` " +
 					"of a `quality_ownership` or of a data product part.",
 			},
 		},

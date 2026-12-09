@@ -3,17 +3,17 @@
 page_title: "quality_user Data Source - quality"
 subcategory: ""
 description: |-
-  Reads a member of the Coalesce Quality workspace by email. If the workspace has no member with the email, the read fails.
+  Reads a member of the Coalesce Quality workspace by email. The read fails if the workspace has no member with that email.
 ---
 
 # quality_user (Data Source)
 
-Reads a member of the Coalesce Quality workspace by email. If the workspace has no member with the email, the read fails.
+Reads a member of the Coalesce Quality workspace by email. The read fails if the workspace has no member with that email.
 
 ## Example Usage
 
 ```terraform
-# Read a member of the workspace by email.
+# Look up a workspace member by email.
 data "quality_user" "alice" {
   email = "alice@example.com"
 }
@@ -32,10 +32,10 @@ output "alice_roles" {
 
 ### Read-Only
 
-- `created_at` (String) The time of the creation of the user account, in RFC 3339 format.
+- `created_at` (String) When the user account was created, in RFC 3339 format.
 - `first_name` (String) The first name of the user.
 - `id` (String) The UUID of the user.
-- `identities` (List of String) The canonical identity strings of the user. The list has the identity of the user id and each linked alias, for example `email:<email>`.
+- `identities` (List of String) The canonical identity strings of the user: one for the user id and one for each linked alias, for example `email:<email>`.
 - `last_name` (String) The last name of the user.
 - `roles` (Set of String) The roles of the user in the workspace. The set is empty if the user has no role that the API can manage. Known values: `USER_ROLE_ADMIN`, `USER_ROLE_DEVELOPER`, `USER_ROLE_ANALYST`, `USER_ROLE_BUSINESS_USER`.
-- `status` (String) How far the user is in joining the workspace. Known values: `USER_STATUS_ACTIVE`, `USER_STATUS_INVITED`, `USER_STATUS_SETUP_PENDING`, `USER_STATUS_SETUP_FAILED`.
+- `status` (String) How far the user has got in joining the workspace. Known values: `USER_STATUS_ACTIVE`, `USER_STATUS_INVITED`, `USER_STATUS_SETUP_PENDING`, `USER_STATUS_SETUP_FAILED`.

@@ -1,17 +1,17 @@
-# Find a schema by its full name, as the catalog shows it. The first name is
-# the root of the catalog, usually an integration.
+# Look up a schema by its full name as shown in the catalog. The first name is
+# the catalog root, usually an integration.
 data "quality_folder" "finance" {
   full_name = ["snowflake-prod", "ANALYTICS", "FINANCE"]
 }
 
-# Find the schema of a table.
+# Look up the schema that contains a table.
 data "quality_folder" "marketing" {
   folder_of = {
     sql_fqn = "analytics.marketing.campaigns"
   }
 }
 
-# Find the database of a table: the folder two levels above the table.
+# Look up the database of a table, which is the folder two levels above it.
 data "quality_folder" "analytics" {
   folder_of = {
     sql_fqn = "analytics.marketing.campaigns"
@@ -26,8 +26,8 @@ resource "quality_owner" "finance" {
   ]
 }
 
-# The assets in the schema and in its sub-folders belong to the owner. An
-# asset that is added to the schema later belongs to the owner too.
+# Assign the assets in the schema and its sub-folders to the owner. Assets
+# added to the schema later are assigned to the owner too.
 resource "quality_ownership" "finance" {
   owner_id = quality_owner.finance.id
   selection = {
@@ -38,13 +38,13 @@ resource "quality_ownership" "finance" {
   }
 }
 
-# Select only the assets directly in the database, not in its schemas.
+# Select only the assets directly in the database, without those in its schemas.
 data "quality_folder" "analytics_top" {
   full_name = ["snowflake-prod", "ANALYTICS"]
   deep      = false
 }
 
-# Show a warning, not an error, if the schema of the table changes.
+# Show a warning instead of an error if the table moves to another schema.
 check "marketing_schema" {
   assert {
     condition     = data.quality_folder.marketing.full_name == tolist(["snowflake-prod", "ANALYTICS", "MARKETING"])

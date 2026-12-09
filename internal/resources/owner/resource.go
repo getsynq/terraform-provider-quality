@@ -46,8 +46,12 @@ func (r *ownerResource) Metadata(_ context.Context, req resource.MetadataRequest
 
 func (r *ownerResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = common.WithNamespacePlan(gen.Schema())
-	resp.Schema.Description += "\n\nImport an owner with its `id`. The provider does not import or change " +
-		"an owner that another tool manages or that an integration syncs."
+	resp.Schema.Description = "An owner is a team or a person that you can assign assets to, together with " +
+		"the notification channels (`contacts`) that receive the alerts about those assets. " +
+		"A `quality_ownership` assigns assets to an owner, so an owner gets no alerts until at least one " +
+		"ownership assigns it some assets.\n\n" +
+		"To import an owner, use its `id`. The provider does not import or change an owner that another tool " +
+		"manages or that an integration syncs."
 }
 
 func (r *ownerResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {

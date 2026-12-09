@@ -1,12 +1,13 @@
 locals {
-  # The integration and the Snowflake user use the same name. A reference from
-  # one to the other would make a cycle.
+  # The integration and the Snowflake user share this name. Referencing one
+  # from the other would create a dependency cycle.
   quality_user = "COALESCE_QUALITY"
   public_key   = quality_integration.snowflake.config.snowflake.key_pair.public_key
 }
 
-# A key_pair with no keys: Coalesce Quality makes the key pair. The public key
-# is in config.snowflake.key_pair.public_key, and in outputs after the create.
+# An empty key_pair tells Coalesce Quality to generate the key pair. After
+# create, the public key is available in config.snowflake.key_pair.public_key
+# and in outputs.
 resource "quality_integration" "snowflake" {
   title = "snowflake-prod"
   config = {
@@ -21,7 +22,8 @@ resource "quality_integration" "snowflake" {
   }
 }
 
-# The public key is base64 with no PEM header and footer, as Snowflake takes it.
+# The public key is base64 without the PEM header and footer, which is the
+# format Snowflake expects.
 resource "snowflake_service_user" "quality" {
   name           = local.quality_user
   default_role   = "COALESCE_QUALITY_ROLE"

@@ -179,6 +179,19 @@ The public docs tell what each object does in the app. Read them before you writ
 
 ## Writing
 
-Docs, descriptions, examples and these instruction files use ASD-STE100 Simplified Technical English:
-one word for one meaning, short sentences, active voice, the condition first ("If X, do Y"), steps in a
-numbered list. Commit messages: `<area>: <what changed>`, for example `owner: Add import`.
+User docs (the README, the guides, the examples and the attribute descriptions) are for platform
+engineers who know OpenTofu or Terraform. Write them in plain, natural technical English, as in good
+provider docs:
+
+- Address the reader as "you". Use active voice and normal sentences, not a list of short fragments.
+- Use the words that OpenTofu users know: configuration, argument, attribute, read-only, state, plan,
+  apply, `import` block, refresh, drift, forces replacement, write-only argument.
+- Use one product term for one thing: owner, ownership, data product, domain, alert, integration,
+  workspace, asset, ResolverQL, config namespace, API client, scope.
+- Do not use em dashes, "not X but Y" contrasts, filler or sales words.
+
+These instruction files (`AGENTS.md`, `PLAN.md`, `DESIGN.md`) use ASD-STE100 Simplified Technical
+English: one word for one meaning, short sentences, active voice, the condition first ("If X, do Y"),
+steps in a numbered list.
+
+Commit messages: `<area>: <what changed>`, for example `owner: Add import`.

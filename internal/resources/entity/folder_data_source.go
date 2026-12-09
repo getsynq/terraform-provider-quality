@@ -60,47 +60,47 @@ func (d *folderDataSource) Metadata(_ context.Context, req datasource.MetadataRe
 
 func (d *folderDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Finds a folder of the catalog, for example the schema of a warehouse, and gives its opaque id " +
-			"and a ResolverQL text that selects its assets. Set exactly one of `full_name` and `folder_of`.\n\n" +
-			"Prefer a folder to a list of assets in a `quality_ownership` or a `quality_data_product`: " +
-			"the selection then also gets the assets that are added to the folder later.",
+		Description: "Looks up a folder of the catalog, for example the schema of a warehouse, and returns its opaque id " +
+			"and a ResolverQL query that selects its assets. Set exactly one of `full_name` and `folder_of`.\n\n" +
+			"In a `quality_ownership` or a `quality_data_product`, prefer a folder to a list of assets, " +
+			"because the selection then also includes the assets that are added to the folder later.",
 		Attributes: map[string]schema.Attribute{
 			"full_name": schema.ListAttribute{
 				Optional:    true,
 				Computed:    true,
 				ElementType: types.StringType,
-				Description: "The names of the folders from the root down to the folder, as the catalog shows them, " +
+				Description: "The names of the folders from the root of the catalog down to the folder, as the catalog shows them, " +
 					"for example `[\"snowflake-prod\", \"ANALYTICS\", \"FINANCE\"]`. The first name is the root of the catalog, usually an integration. " +
-					"The data source finds the folder one level at a time. If a level has no folder with the name, " +
+					"The data source walks down one level at a time. If a level has no folder with the name, " +
 					"or more than one, the read fails and lists the names at that level. " +
-					"If the configuration sets `folder_of`, the data source gives the full name of the folder that it found.",
+					"If the configuration sets `folder_of`, this attribute returns the full name of the folder that was found.",
 				Validators: []validator.List{listvalidator.SizeAtLeast(1)},
 			},
 			"folder_of": schema.SingleNestedAttribute{
 				Optional: true,
-				Description: "Finds the folder of a table or a view. The data source uses the breadcrumb of the table, " +
+				Description: "Finds the folder of a table or view. The data source uses the breadcrumb of the table, " +
 					"from the root down to the folder of the table. If the table is in more than one breadcrumb, " +
-					"the read fails and lists them: then use `full_name`.",
+					"the read fails and lists them. In that case, use `full_name`.",
 				Attributes: map[string]schema.Attribute{
 					sqlFqnAttr: schema.StringAttribute{
 						Required:    true,
-						Description: "The name of the table or view as SQL writes it, for example `analytics.finance.orders`.",
+						Description: "The SQL name of the table or view, for example `analytics.finance.orders`.",
 					},
 					connectionIDAttr: schema.StringAttribute{
 						Optional: true,
-						Description: "The id of the integration of the table. Set it if tables of more than one " +
+						Description: "The id of the integration of the table. Set it if tables in more than one " +
 							"integration have the same name.",
 					},
 					platformAttr: schema.StringAttribute{
 						Optional: true,
-						Description: "The data platform of the table. Set it if tables of more than one data platform " +
+						Description: "The data platform of the table. Set it if tables on more than one data platform " +
 							"have the same name.\n\nKnown values: " +
 							knownValues(platformsv1.DataPlatformType(0).Descriptor()) + ".",
 					},
 					"up": schema.Int64Attribute{
 						Optional: true,
-						Description: "The number of levels to go up from the table. `1` is the folder that holds the table, " +
-							"for example its schema. `2` is the folder above it, for example its database. The default is `1`.",
+						Description: "How many levels to go up from the table. `1` is the folder that holds the table, " +
+							"for example its schema, and `2` is the folder above it, for example its database. Defaults to `1`.",
 						Validators: []validator.Int64{int64validator.AtLeast(1)},
 					},
 				},
@@ -108,20 +108,20 @@ func (d *folderDataSource) Schema(_ context.Context, _ datasource.SchemaRequest,
 			"deep": schema.BoolAttribute{
 				Optional: true,
 				Description: "If true, `resolver_ql` also selects the assets in the sub-folders of the folder. " +
-					"If false, it selects only the assets directly in the folder. The default is `true`.",
+					"If false, it selects only the assets directly in the folder. Defaults to `true`.",
 			},
 			"id": schema.StringAttribute{
 				Computed:    true,
-				Description: "The opaque id of the folder. Do not construct, parse or change it.",
+				Description: "The opaque id of the folder. Never build, parse or change it yourself.",
 			},
 			"type": schema.StringAttribute{
 				Computed: true,
 				Description: "The type of the folder, for example `ENTITY_TYPE_DBT_PROJECT`. " +
-					"If the API has no type for the folder, for example for a schema of a warehouse, the type is `ENTITY_TYPE_UNSPECIFIED`.",
+					"It is `ENTITY_TYPE_UNSPECIFIED` if the API has no type for the folder, for example for the schema of a warehouse.",
 			},
 			"resolver_ql": schema.StringAttribute{
 				Computed: true,
-				Description: "A ResolverQL text that selects the assets in the folder. Give it to the `resolver_ql` " +
+				Description: "A ResolverQL query that selects the assets in the folder. Use it as the `resolver_ql` " +
 					"of a `quality_ownership` or of a data product part.",
 			},
 		},

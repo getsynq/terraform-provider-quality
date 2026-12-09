@@ -66,13 +66,13 @@ func (r *alertResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 				"A change of the alert kind replaces the alert.", "A change of the alert kind replaces the alert."))
 		s.Attributes[k] = a
 	}
-	s.Description = "An alert sends a notification to Slack, Microsoft Teams, email, a webhook or an owner. " +
-		"Set exactly one kind: `issue_lifecycle` for the issues of the selected assets, `schema_change` for " +
-		"the schema changes of the selected assets, or `incident_lifecycle` for the state changes of incidents." +
-		"\n\nThe `fqn` identifies the alert. A change of `fqn`, of the alert kind or of the `owner` " +
-		"replaces the alert. If an alert with the `fqn` exists, the create fails: import the alert with its `fqn`. " +
-		"If the configuration does not set `is_disabled`, the provider keeps the stored value, so a person can " +
-		"pause the alert in the app."
+	s.Description = "An alert sends notifications to Slack, Microsoft Teams, email, a webhook or an owner. " +
+		"Set exactly one kind: `issue_lifecycle` for issues on the selected assets, `schema_change` for " +
+		"schema changes on the selected assets, or `incident_lifecycle` for incident state changes." +
+		"\n\nThe `fqn` identifies the alert. Changing `fqn`, the alert kind or the `owner` forces replacement. " +
+		"If an alert with the same `fqn` already exists, the create fails, so import that alert with its `fqn` " +
+		"instead. If the configuration does not set `is_disabled`, the provider keeps the stored value, so people " +
+		"can pause the alert in the app."
 	resp.Schema = s
 }
 

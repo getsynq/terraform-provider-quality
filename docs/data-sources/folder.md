@@ -3,33 +3,33 @@
 page_title: "quality_folder Data Source - quality"
 subcategory: ""
 description: |-
-  Finds a folder of the catalog, for example the schema of a warehouse, and gives its opaque id and a ResolverQL text that selects its assets. Set exactly one of full_name and folder_of.
-  Prefer a folder to a list of assets in a quality_ownership or a quality_data_product: the selection then also gets the assets that are added to the folder later.
+  Looks up a folder of the catalog, for example the schema of a warehouse, and returns its opaque id and a ResolverQL query that selects its assets. Set exactly one of full_name and folder_of.
+  In a quality_ownership or a quality_data_product, prefer a folder to a list of assets, because the selection then also includes the assets that are added to the folder later.
 ---
 
 # quality_folder (Data Source)
 
-Finds a folder of the catalog, for example the schema of a warehouse, and gives its opaque id and a ResolverQL text that selects its assets. Set exactly one of `full_name` and `folder_of`.
+Looks up a folder of the catalog, for example the schema of a warehouse, and returns its opaque id and a ResolverQL query that selects its assets. Set exactly one of `full_name` and `folder_of`.
 
-Prefer a folder to a list of assets in a `quality_ownership` or a `quality_data_product`: the selection then also gets the assets that are added to the folder later.
+In a `quality_ownership` or a `quality_data_product`, prefer a folder to a list of assets, because the selection then also includes the assets that are added to the folder later.
 
 ## Example Usage
 
 ```terraform
-# Find a schema by its full name, as the catalog shows it. The first name is
-# the root of the catalog, usually an integration.
+# Look up a schema by its full name as shown in the catalog. The first name is
+# the catalog root, usually an integration.
 data "quality_folder" "finance" {
   full_name = ["snowflake-prod", "ANALYTICS", "FINANCE"]
 }
 
-# Find the schema of a table.
+# Look up the schema that contains a table.
 data "quality_folder" "marketing" {
   folder_of = {
     sql_fqn = "analytics.marketing.campaigns"
   }
 }
 
-# Find the database of a table: the folder two levels above the table.
+# Look up the database of a table, which is the folder two levels above it.
 data "quality_folder" "analytics" {
   folder_of = {
     sql_fqn = "analytics.marketing.campaigns"
@@ -44,8 +44,8 @@ resource "quality_owner" "finance" {
   ]
 }
 
-# The assets in the schema and in its sub-folders belong to the owner. An
-# asset that is added to the schema later belongs to the owner too.
+# Assign the assets in the schema and its sub-folders to the owner. Assets
+# added to the schema later are assigned to the owner too.
 resource "quality_ownership" "finance" {
   owner_id = quality_owner.finance.id
   selection = {
@@ -56,13 +56,13 @@ resource "quality_ownership" "finance" {
   }
 }
 
-# Select only the assets directly in the database, not in its schemas.
+# Select only the assets directly in the database, without those in its schemas.
 data "quality_folder" "analytics_top" {
   full_name = ["snowflake-prod", "ANALYTICS"]
   deep      = false
 }
 
-# Show a warning, not an error, if the schema of the table changes.
+# Show a warning instead of an error if the table moves to another schema.
 check "marketing_schema" {
   assert {
     condition     = data.quality_folder.marketing.full_name == tolist(["snowflake-prod", "ANALYTICS", "MARKETING"])
@@ -76,27 +76,27 @@ check "marketing_schema" {
 
 ### Optional
 
-- `deep` (Boolean) If true, `resolver_ql` also selects the assets in the sub-folders of the folder. If false, it selects only the assets directly in the folder. The default is `true`.
-- `folder_of` (Attributes) Finds the folder of a table or a view. The data source uses the breadcrumb of the table, from the root down to the folder of the table. If the table is in more than one breadcrumb, the read fails and lists them: then use `full_name`. (see [below for nested schema](#nestedatt--folder_of))
-- `full_name` (List of String) The names of the folders from the root down to the folder, as the catalog shows them, for example `["snowflake-prod", "ANALYTICS", "FINANCE"]`. The first name is the root of the catalog, usually an integration. The data source finds the folder one level at a time. If a level has no folder with the name, or more than one, the read fails and lists the names at that level. If the configuration sets `folder_of`, the data source gives the full name of the folder that it found.
+- `deep` (Boolean) If true, `resolver_ql` also selects the assets in the sub-folders of the folder. If false, it selects only the assets directly in the folder. Defaults to `true`.
+- `folder_of` (Attributes) Finds the folder of a table or view. The data source uses the breadcrumb of the table, from the root down to the folder of the table. If the table is in more than one breadcrumb, the read fails and lists them. In that case, use `full_name`. (see [below for nested schema](#nestedatt--folder_of))
+- `full_name` (List of String) The names of the folders from the root of the catalog down to the folder, as the catalog shows them, for example `["snowflake-prod", "ANALYTICS", "FINANCE"]`. The first name is the root of the catalog, usually an integration. The data source walks down one level at a time. If a level has no folder with the name, or more than one, the read fails and lists the names at that level. If the configuration sets `folder_of`, this attribute returns the full name of the folder that was found.
 
 ### Read-Only
 
-- `id` (String) The opaque id of the folder. Do not construct, parse or change it.
-- `resolver_ql` (String) A ResolverQL text that selects the assets in the folder. Give it to the `resolver_ql` of a `quality_ownership` or of a data product part.
-- `type` (String) The type of the folder, for example `ENTITY_TYPE_DBT_PROJECT`. If the API has no type for the folder, for example for a schema of a warehouse, the type is `ENTITY_TYPE_UNSPECIFIED`.
+- `id` (String) The opaque id of the folder. Never build, parse or change it yourself.
+- `resolver_ql` (String) A ResolverQL query that selects the assets in the folder. Use it as the `resolver_ql` of a `quality_ownership` or of a data product part.
+- `type` (String) The type of the folder, for example `ENTITY_TYPE_DBT_PROJECT`. It is `ENTITY_TYPE_UNSPECIFIED` if the API has no type for the folder, for example for the schema of a warehouse.
 
 <a id="nestedatt--folder_of"></a>
 ### Nested Schema for `folder_of`
 
 Required:
 
-- `sql_fqn` (String) The name of the table or view as SQL writes it, for example `analytics.finance.orders`.
+- `sql_fqn` (String) The SQL name of the table or view, for example `analytics.finance.orders`.
 
 Optional:
 
-- `connection_id` (String) The id of the integration of the table. Set it if tables of more than one integration have the same name.
-- `data_platform_type` (String) The data platform of the table. Set it if tables of more than one data platform have the same name.
+- `connection_id` (String) The id of the integration of the table. Set it if tables in more than one integration have the same name.
+- `data_platform_type` (String) The data platform of the table. Set it if tables on more than one data platform have the same name.
 
 Known values: `DATA_PLATFORM_TYPE_BIGQUERY`, `DATA_PLATFORM_TYPE_LOOKER`, `DATA_PLATFORM_TYPE_DBT`, `DATA_PLATFORM_TYPE_DBT_CLOUD`, `DATA_PLATFORM_TYPE_DBT_SELF_HOSTED`, `DATA_PLATFORM_TYPE_SNOWFLAKE`, `DATA_PLATFORM_TYPE_GCP`, `DATA_PLATFORM_TYPE_GIT`, `DATA_PLATFORM_TYPE_GITHUB`, `DATA_PLATFORM_TYPE_REDSHIFT`, `DATA_PLATFORM_TYPE_TABLEAU`, `DATA_PLATFORM_TYPE_AIRFLOW`, `DATA_PLATFORM_TYPE_CLICKHOUSE`, `DATA_PLATFORM_TYPE_POSTGRES`, `DATA_PLATFORM_TYPE_MYSQL`, `DATA_PLATFORM_TYPE_DATABRICKS`, `DATA_PLATFORM_TYPE_SQLMESH`, `DATA_PLATFORM_TYPE_DUCKDB`, `DATA_PLATFORM_TYPE_TRINO`, `DATA_PLATFORM_TYPE_ATLAN`, `DATA_PLATFORM_TYPE_COALESCE`, `DATA_PLATFORM_TYPE_CASTORDOC`, `DATA_PLATFORM_TYPE_FIVETRAN`, `DATA_PLATFORM_TYPE_DAGSTER`, `DATA_PLATFORM_TYPE_AIRBYTE`, `DATA_PLATFORM_TYPE_STITCH`, `DATA_PLATFORM_TYPE_SNOWPLOW`, `DATA_PLATFORM_TYPE_POWERBI`, `DATA_PLATFORM_TYPE_THOUGHTSPOT`, `DATA_PLATFORM_TYPE_SIGMA`, `DATA_PLATFORM_TYPE_DOMO`, `DATA_PLATFORM_TYPE_MSSQL`, `DATA_PLATFORM_TYPE_ORACLE`, `DATA_PLATFORM_TYPE_ATHENA`, `DATA_PLATFORM_TYPE_FABRIC`, `DATA_PLATFORM_TYPE_DB2`, `DATA_PLATFORM_TYPE_LOOKER_STUDIO`, `DATA_PLATFORM_TYPE_HEX`, `DATA_PLATFORM_TYPE_OMNI`, `DATA_PLATFORM_TYPE_METABASE`, `DATA_PLATFORM_TYPE_GOOGLE_SHEETS`, `DATA_PLATFORM_TYPE_GRAFANA`, `DATA_PLATFORM_TYPE_STREAMLIT`, `DATA_PLATFORM_TYPE_ASTRATO`, `DATA_PLATFORM_TYPE_SNOWFLAKE_CORTEX`, `DATA_PLATFORM_TYPE_SNOWFLAKE_INTELLIGENCE`, `DATA_PLATFORM_TYPE_CUBE`, `DATA_PLATFORM_TYPE_CENSUS`, `DATA_PLATFORM_TYPE_HIGHTOUCH`, `DATA_PLATFORM_TYPE_WORKATO`, `DATA_PLATFORM_TYPE_ESTUARY`, `DATA_PLATFORM_TYPE_DLT`, `DATA_PLATFORM_TYPE_TERRAFORM`, `DATA_PLATFORM_TYPE_HEVO`, `DATA_PLATFORM_TYPE_DATASTREAM`, `DATA_PLATFORM_TYPE_QLIK`, `DATA_PLATFORM_TYPE_SALESFORCE`.
-- `up` (Number) The number of levels to go up from the table. `1` is the folder that holds the table, for example its schema. `2` is the folder above it, for example its database. The default is `1`.
+- `up` (Number) How many levels to go up from the table. `1` is the folder that holds the table, for example its schema, and `2` is the folder above it, for example its database. Defaults to `1`.

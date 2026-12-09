@@ -1,5 +1,5 @@
-# Find tables by their names as SQL writes them, in one call. If a name gives
-# no table or more than one, the read fails and lists each problem.
+# Look up several tables by their SQL names in one call. If a name matches no
+# table or more than one, the read fails and lists every problem.
 data "quality_entities" "finance_reports" {
   sql_fqns = [
     "analytics.finance.orders",
@@ -8,7 +8,7 @@ data "quality_entities" "finance_reports" {
   ]
 }
 
-# If tables of more than one integration have the same names, select the
+# If tables in more than one integration have the same names, choose the
 # integration.
 data "quality_connection" "prod" {
   title = "snowflake-prod"
@@ -26,8 +26,8 @@ resource "quality_owner" "finance" {
   ]
 }
 
-# The tables belong to the owner. Prefer a folder if the tables are all the
-# tables of a schema: see quality_folder.
+# Assign the tables to the owner. If the tables are all the tables of a
+# schema, use a folder instead (see quality_folder).
 resource "quality_ownership" "finance_reports" {
   owner_id = quality_owner.finance.id
   selection = {
@@ -38,7 +38,7 @@ resource "quality_ownership" "finance_reports" {
   }
 }
 
-# Pin each table in a data product.
+# Pin each table to a data product.
 resource "quality_data_product" "finance" {
   title = "Finance reporting"
   definition = {
@@ -46,8 +46,7 @@ resource "quality_data_product" "finance" {
   }
 }
 
-# A data source in a check block shows a warning, not an error, if a table
-# is missing.
+# Inside a check block, a missing table produces a warning instead of an error.
 check "finance_tables" {
   data "quality_entities" "required" {
     sql_fqns = ["analytics.finance.orders", "analytics.finance.invoices"]

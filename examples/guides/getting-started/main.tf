@@ -7,18 +7,19 @@ terraform {
   }
 }
 
-# The client credentials come from QUALITY_CLIENT_ID and QUALITY_CLIENT_SECRET.
+# The provider reads the client credentials from QUALITY_CLIENT_ID and
+# QUALITY_CLIENT_SECRET.
 provider "quality" {
   region = "eu"
 }
 
-# A user of the workspace. The data source fails if the email has no user.
+# A workspace user. The data source fails if no user has this email.
 data "quality_user" "alice" {
   email = "alice@example.com"
 }
 
-# An owner with two contacts. An alert about the assets of the owner goes to
-# each contact.
+# An owner with two contacts. Alerts about the owner's assets go to both
+# contacts.
 resource "quality_owner" "finance" {
   title = "Finance analytics"
   contacts = [
@@ -27,8 +28,8 @@ resource "quality_owner" "finance" {
   ]
 }
 
-# The assets with the annotation "team" and the value "finance" belong to the
-# owner. Alerts of the severity error or fatal go to the contacts of the owner.
+# Assign the assets annotated with "team" = "finance" to the owner. Alerts
+# with severity error or fatal go to the owner's contacts.
 resource "quality_ownership" "finance" {
   owner_id = quality_owner.finance.id
   selection = {

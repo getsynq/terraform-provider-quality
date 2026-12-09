@@ -47,14 +47,17 @@ func (r *domainResource) Metadata(_ context.Context, req resource.MetadataReques
 
 func (r *domainResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = common.WithNamespacePlan(gen.Schema())
-	resp.Schema.Description += "\n\nImport a domain with its `id`. The provider does not import or change " +
-		"a domain that another tool manages or that an integration syncs.\n\n" +
-		"The provider compares the `definition` by its content. The order of the parts has no effect. " +
-		"Two `query` parts are equal if their canonical texts are equal. " +
+	resp.Schema.Description = "A domain is a named area of ownership that groups the assets, data products and " +
+		"sub-domains of one part of the business. Domains form a hierarchy through `parent_id`, and a parent " +
+		"domain includes everything that its sub-domains contain.\n\n" +
+		"To import a domain, use its `id`. The provider does not import or change a domain that another tool " +
+		"manages or that an integration syncs.\n\n" +
+		"The provider compares `definition` by content: the order of the parts does not matter, and two `query` " +
+		"parts are equal if their canonical texts are equal. " +
 		"If the configuration does not set `definition`, the provider keeps the stored value. " +
-		"If the configuration does not set `description` or `parent_id`, the provider clears it, " +
-		"and the domain is a top-level domain.\n\n" +
-		"A delete is a soft delete. The API refuses to delete a domain that has sub-domains."
+		"If it does not set `description`, the provider clears it. If it does not set `parent_id`, the provider " +
+		"clears it and the domain becomes a top-level domain.\n\n" +
+		"Destroying a domain is a soft delete. The API refuses to delete a domain that has sub-domains."
 }
 
 func (r *domainResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {

@@ -5,13 +5,13 @@ resource "quality_owner" "finance" {
   ]
 }
 
-# The folder of the schema FINANCE, as the catalog shows it.
+# The folder of the FINANCE schema, as shown in the catalog.
 data "quality_folder" "finance" {
   full_name = ["snowflake-prod", "ANALYTICS", "FINANCE"]
 }
 
-# The assets in the schema belong to the owner. An alert of the severity
-# error or fatal on these assets goes to the contacts of the owner.
+# Assign the assets in the schema to the owner. Alerts with severity error or
+# fatal on these assets go to the owner's contacts.
 resource "quality_ownership" "finance_marts" {
   owner_id = quality_owner.finance.id
   selection = {
@@ -26,7 +26,7 @@ resource "quality_ownership" "finance_marts" {
   }
 }
 
-# All assets of a data product belong to the owner. Set the id of the
+# Assign all assets of a data product to the owner by setting the id of the
 # quality_data_product.
 resource "quality_data_product" "finance" {
   title = "Finance reporting"

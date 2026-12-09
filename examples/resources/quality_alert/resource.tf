@@ -1,4 +1,4 @@
-# The folder of the schema FINANCE, as the catalog shows it.
+# The folder of the FINANCE schema, as shown in the catalog.
 data "quality_folder" "finance" {
   full_name = ["snowflake-prod", "ANALYTICS", "FINANCE"]
 }
@@ -7,7 +7,7 @@ resource "quality_owner" "finance" {
   title = "Finance data team"
 }
 
-# An alert on the issues of the assets in the folder.
+# Alert on issues for the assets in the folder.
 resource "quality_alert" "finance_issues" {
   fqn  = "finance.issues"
   name = "Finance issues"
@@ -26,7 +26,7 @@ resource "quality_alert" "finance_issues" {
   }
 }
 
-# An alert when an incident opens or closes.
+# Alert when an incident opens or closes.
 resource "quality_alert" "incidents" {
   fqn  = "finance.incidents"
   name = "Finance incidents"

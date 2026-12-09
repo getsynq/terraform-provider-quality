@@ -1,4 +1,4 @@
-# The assets upstream of the finance schema: the sources that feed it.
+# The assets upstream of the finance schema, that is, the sources that feed it.
 resource "quality_ownership" "finance_sources" {
   owner_id = quality_owner.data_platform.id
   selection = {

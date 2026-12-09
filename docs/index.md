@@ -8,10 +8,11 @@ description: |-
 
 Manage Coalesce Quality owners, ownerships, data products, domains and alerts.
 
-## Example Usage
+## Example usage
 
 ```terraform
-# The client credentials come from QUALITY_CLIENT_ID and QUALITY_CLIENT_SECRET.
+# The provider reads the client credentials from QUALITY_CLIENT_ID and
+# QUALITY_CLIENT_SECRET.
 provider "quality" {
   region = "eu"
 }
@@ -19,36 +20,38 @@ provider "quality" {
 
 ## Guides
 
-- [Getting started](docs/guides/getting-started): create an API client and a first owner.
-- [Importing objects](docs/guides/importing): manage objects that exist in the app.
-- [Working with other tools](docs/guides/working-with-other-tools): edits in the app, the config namespace and concurrent edits.
-- [Asset selection](docs/guides/asset-selection): select the assets of an ownership or a data product.
+- [Getting started](docs/guides/getting-started): create an API client and your first owner.
+- [Importing objects](docs/guides/importing): bring objects that already exist in the app under management.
+- [Working with other tools](docs/guides/working-with-other-tools): changes made in the app, the config namespace and concurrent changes.
+- [Asset selection](docs/guides/asset-selection): choose which assets an ownership or a data product covers.
 - [Integrations and their secrets](docs/guides/integrations): manage a warehouse connection and rotate its secrets.
-- [Upgrading the provider](docs/guides/upgrading): version constraints and upgrades.
+- [Upgrading the provider](docs/guides/upgrading): version constraints and how to upgrade.
 
 ## Authentication
 
-The provider uses the client credentials of a Coalesce Quality API client. Create an API client in
-the Coalesce Quality app, and give it the scopes in the table below. Then set these environment variables:
+The provider authenticates with the client credentials of a Coalesce Quality API client. Create an
+API client in the Coalesce Quality app and give it the scopes listed in the table below. Then set
+these environment variables:
 
 ```sh
 export QUALITY_CLIENT_ID=...
 export QUALITY_CLIENT_SECRET=...
 ```
 
-The provider block can also set `client_id` and `client_secret`, for example from a secret store data
-source. Do not write a secret in the configuration.
+You can also set `client_id` and `client_secret` in the provider block, for example from a secret
+store data source. Don't write a secret directly in your configuration.
 
-The provider selects the API in this order:
+The provider picks the API endpoint in this order:
 
-1. The `endpoint` or `region` attribute of the provider block.
+1. The `endpoint` or `region` argument in the provider block.
 2. The `QUALITY_API_ENDPOINT` or `QUALITY_REGION` environment variable.
 3. The `eu` region.
 
 ## Scopes
 
-The API client must have the scopes of each resource and data source that the configuration uses.
-An `_EDIT` scope includes its `_READ` scope, so the table lists only the `_EDIT` scope where a resource writes.
+The API client needs the scopes of every resource and data source in your configuration. An `_EDIT`
+scope includes the matching `_READ` scope, so for resources that write, the table lists only the
+`_EDIT` scope.
 
 | Resource or data source | Scopes |
 |---|---|

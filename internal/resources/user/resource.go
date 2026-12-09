@@ -52,12 +52,12 @@ func (r *userResource) Metadata(_ context.Context, req resource.MetadataRequest,
 
 func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "A member of the Coalesce Quality workspace and the roles of the member. " +
-			"If the email has no user, the create makes the user. No invitation email is sent. " +
-			"The destroy removes each role, and the last role removes the user from the workspace. " +
-			"The user account stays. The API client must be an Admin of the workspace. " +
-			"The API refuses a change of the roles of the API client itself. " +
-			"Import a member with its email.",
+		Description: "A member of the Coalesce Quality workspace, with its roles. " +
+			"If no user has the email, the create adds one without sending an invitation email. " +
+			"Destroying the resource removes each role, and removing the last role removes the user from the " +
+			"workspace. The user account itself stays. The API client must be an Admin of the workspace, and " +
+			"the API refuses to change the roles of the API client itself. " +
+			"To import a member, use its email.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -66,8 +66,8 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			},
 			"email": schema.StringAttribute{
 				Required: true,
-				Description: "The email of the user. If the email has no user, the create makes one. " +
-					"A change of the email replaces the resource. A change of the letter case only does not.",
+				Description: "The email of the user. If no user has this email, the create adds one. " +
+					"Changing the email forces replacement, unless only the letter case changes.",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplaceIf(emailChanged, "A change of the email replaces the resource.",
 						"A change of the email replaces the resource."),
@@ -76,25 +76,25 @@ func (r *userResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 			"roles": schema.SetAttribute{
 				Required:    true,
 				ElementType: types.StringType,
-				Description: "The full set of roles of the user in the workspace. " + roleValuesText() + ". " +
-					"A role that a person adds in the app shows as a change in the next plan.",
+				Description: "The complete set of roles of the user in the workspace. " + roleValuesText() + ". " +
+					"A role that someone adds in the app shows up as drift in the next plan.",
 			},
 			"first_name": schema.StringAttribute{
 				Computed: true,
 				Description: "The first name of the user. The provider does not set it, " +
-					"as the API sets a name only on a user that it creates.",
+					"because the API sets a name only on a user that the API itself creates.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"last_name": schema.StringAttribute{
 				Computed: true,
 				Description: "The last name of the user. The provider does not set it, " +
-					"as the API sets a name only on a user that it creates.",
+					"because the API sets a name only on a user that the API itself creates.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"status": schema.StringAttribute{
 				Computed: true,
-				Description: "How far the user is in joining the workspace. " + statusValuesText() + ". " +
-					"A user that the create adds has the status `USER_STATUS_SETUP_PENDING` for some minutes. " +
+				Description: "How far the user has got in joining the workspace. " + statusValuesText() + ". " +
+					"A user that the create adds stays in `USER_STATUS_SETUP_PENDING` for a few minutes. " +
 					"The provider does not wait for it.",
 			},
 		},

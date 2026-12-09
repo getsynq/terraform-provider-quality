@@ -49,21 +49,21 @@ func selectorAttributes() map[string]schema.Attribute {
 	attrs := map[string]schema.Attribute{
 		sqlFqnAttr: schema.StringAttribute{
 			Optional: true,
-			Description: "The name of a table or view as SQL writes it, for example `analytics.finance.orders`. " +
-				"The server finds the tables of all the integrations with this name.",
+			Description: "The SQL name of a table or view, for example `analytics.finance.orders`. " +
+				"The server looks for tables with this name in every integration.",
 		},
 		connectionIDAttr: schema.StringAttribute{
 			Optional: true,
 			Computed: true,
-			Description: "The id of the integration of the table. Set it only with `sql_fqn`, " +
-				"if tables of more than one integration have the same name. " +
-				"If the configuration does not set it, the data source gives the id of the integration of the asset. " +
+			Description: "The id of the integration of the table. Set it only together with `sql_fqn`, " +
+				"if tables in more than one integration have the same name. " +
+				"If the configuration does not set it, the data source returns the id of the integration of the asset. " +
 				"It is null if the asset is not a table or a view.",
 		},
 		platformAttr: schema.StringAttribute{
 			Optional: true,
-			Description: "The data platform of the table. Set it only with `sql_fqn`, " +
-				"if tables of more than one data platform have the same name.\n\nKnown values: " +
+			Description: "The data platform of the table. Set it only together with `sql_fqn`, " +
+				"if tables on more than one data platform have the same name.\n\nKnown values: " +
 				knownValues(platformsv1.DataPlatformType(0).Descriptor()) + ".",
 		},
 	}
@@ -74,7 +74,7 @@ func selectorAttributes() map[string]schema.Attribute {
 		}
 		attrs[a.name] = schema.SingleNestedAttribute{
 			Optional:    true,
-			Description: a.description + " Set `sql_fqn` or one identifier attribute.",
+			Description: a.description + " Set either `sql_fqn` or one identifier attribute.",
 			Attributes:  nested,
 		}
 	}
