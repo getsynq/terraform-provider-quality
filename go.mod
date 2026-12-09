@@ -5,7 +5,7 @@ go 1.26.7
 toolchain go1.27.4
 
 require (
-	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20260825204119-511051f7f437.2
+	buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go v1.36.12-20261204210525-474a40234d2e.2
 	buf.build/gen/go/getsynq/api/grpc/go v1.6.2-20261208221102-6ac4baac1532.1
 	buf.build/gen/go/getsynq/api/protocolbuffers/go v1.36.12-20261208221102-6ac4baac1532.2
 	github.com/getsynq/quality-oauth-go v0.1.2
