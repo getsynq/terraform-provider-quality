@@ -79,7 +79,7 @@ The provider needs these API changes. The work packages name the change that blo
 | A4 | `config_namespace`, `expected_config_namespace` and `validate_only` on domains | WP8 |
 | A5 | Alert adoption of an alert with no namespace, `expected_config_namespace`, `validate_only` | WP9 |
 
-A1, A2, A3, A4 and A5 are merged on the server. Release 0.1 still waits until that change runs in every region. What the provider must know from it:
+A1, A2, A3, A4 and A5 run in every region since 2026-12-09. The next step is to set their RPCs to `true` in `internal/client/features.go`. What the provider must know from the change:
 
 - A public API client gets the full write rules, so the provider sends `config_namespace = "opentofu"` on every write, also on a delete.
 - `DeleteOwner`, the data product `Delete`, `SetDefinition`, `UpsertDefinitionPart` and `RemoveDefinitionPart` also take `config_namespace`.
@@ -179,7 +179,7 @@ The CI, acceptance and release workflows, Dependabot, README, CONTRIBUTING and S
 - Create the repository secrets `GPG_PRIVATE_KEY` and `PASSPHRASE`.
 - Create the environment `acceptance` with the secrets `QUALITY_CLIENT_ID` and `QUALITY_CLIENT_SECRET`, and the vars `QUALITY_REGION` or `QUALITY_API_ENDPOINT`, `QUALITY_TEST_USER_EMAIL`, `QUALITY_TEST_SQL_FQN`, `QUALITY_TEST_FOLDER_FULL_NAME` and `QUALITY_TEST_CONNECTION_TITLE`.
 - Turn on private vulnerability reporting.
-- Wait until the server change of A1 and A3 runs in every region.
+- Set the RPCs of A1 to A5 to `true` in `internal/client/features.go`. The server change runs in every region since 2026-12-09.
 - To run the acceptance tests against a local API server, set `QUALITY_API_ENDPOINT=127.0.0.1:<port>` and the
   credentials of an API client of that server. The provider then uses no TLS. A test that needs assets skips.
 
@@ -229,7 +229,7 @@ The steps:
 
 ### WP12 Asset selection: done
 
-The design is in the spec, § Asset selection. The acceptance tests of the new data sources have not run against a real workspace yet.
+The design is in `DESIGN.md` § Asset selection. The acceptance tests of the new data sources have not run against a real workspace yet.
 
 1. `quality_entity`: add `resolver_ql` and the outputs `name`, `type`, `connection_id`.
 2. `quality_entities`: `sql_fqns` in one call, outputs `ids` (a set) and `resolver_ql`. Start from the branch `wip-quality-entities`, and remove its `search` mode.
@@ -241,7 +241,7 @@ The design is in the spec, § Asset selection. The acceptance tests of the new d
 
 ### WP13 `quality_integration`: done
 
-The design is in the spec, § Integrations. `TestAccIntegration` and `TestAccIntegrationSnowflakeKeyPair`
+The design is in `DESIGN.md` § Integrations. `TestAccIntegration` and `TestAccIntegrationSnowflakeKeyPair`
 passed against a test workspace on 2026-12-08. Their API client needs `SCOPE_INTEGRATION_EDIT`.
 
 1. Generator: a `write_only` list in `tfschema.yaml`. Each listed field becomes `<field>_wo` (write-only, sensitive) and `<field>_wo_version` (a number). Golden tests.
@@ -254,7 +254,7 @@ passed against a test workspace on 2026-12-08. Their API client needs `SCOPE_INT
 
 ## Decisions
 
-These decisions change or add to the design spec.
+These decisions change or add to `DESIGN.md`.
 
 | Decision | Reason |
 |---|---|

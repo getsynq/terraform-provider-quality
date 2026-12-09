@@ -2,7 +2,8 @@
 
 This repository is the OpenTofu and Terraform provider for Coalesce Quality. It manages owners,
 ownerships, data products, domains, alerts and workspace users through the public gRPC API.
-Read `PLAN.md` before you start a task. It holds the work packages, their order and their state.
+Read `PLAN.md` and `DESIGN.md` before you start a task. `PLAN.md` holds the work packages, their order,
+their state and the decisions. `DESIGN.md` holds the design and its reasons.
 
 **This repository is public.** Every commit is permanent, also after a force push.
 
@@ -79,7 +80,7 @@ the API rules, never for the shape.
 
 ## Design rules
 
-These rules come from the design spec. Each one has a reason. Do not change a rule without a change
+These rules come from `DESIGN.md`. Each one has a reason. Do not change a rule without a change
 to `PLAN.md` § Decisions.
 
 ### The protos are the source of the shape
@@ -140,6 +141,35 @@ of an attribute disagree. That is a bug in the provider. Each resource has a tes
 - Acceptance tests run only with `TF_ACC=1`. Their objects have the prefix `tf-acc-` and a random suffix, and the test deletes them.
 - An acceptance test creates the objects that it needs with the provider. Add a `QUALITY_TEST_*` variable only for what the provider cannot create, such as assets and users, because every test environment must seed each variable.
 - If the real server behaves differently from `internal/fakeapi`, change the fake to do the same first, and add a unit test that fails. Then fix the provider. An acceptance test alone does not run in `make test`.
+
+## Add a resource
+
+Do these steps for a new resource. For a data source, skip steps 1, 2, 10 and 11.
+
+1. Make sure that the public API has the RPCs of the resource. If a server change is necessary, add it to `PLAN.md` § API prerequisites.
+2. Add the resource to `tfschema.yaml`: the upsert message, the read message, the excluded fields and the computed fields.
+3. Run `make generate`. The generator writes `internal/generated/<name>/`.
+4. Add the RPCs to `internal/fakeapi`. Register the service in `Server.Register`. Copy only the API behaviour that the provider uses.
+5. Write `internal/resources/<name>/resource.go`: CRUD, import and `ModifyPlan`. Use the helpers of `internal/resources/common`.
+6. Register the resource in `Resources` or `DataSources` of `internal/provider/provider.go`.
+7. Write the tests of § Code rules. Start from the tests of a resource that is similar.
+8. Add `examples/resources/<name>/resource.tf` and `import.sh`. For a data source, add `examples/data-sources/<name>/data-source.tf`.
+9. Add the scopes of the resource to the table in `README.md` § Scopes.
+10. If the upsert request has `validate_only` or `dry_run`, add the RPC to `internal/client/features.go`. Set it to `true` only after the server change runs in every region.
+11. Make sure that the resource sends the config namespace and has the namespace guard, if its object has a `config_namespace`.
+12. Run `make generate validate-examples build vet test`.
+13. Update `PLAN.md`: the table of § Resources and data sources, the state of the work package, and each new decision.
+
+## Product docs
+
+The public docs tell what each object does in the app. Read them before you write a description or an example.
+
+- Owners and ownership: <https://docs.synq.io/ownership/ownership-overview>
+- Data products: <https://docs.synq.io/data-products/data-products-overview>
+- Domains: <https://docs.synq.io/ownership/domains>
+- Alerts: <https://docs.synq.io/alerts/alert-overview>
+- User roles: <https://docs.synq.io/admin/user_roles>
+- API clients and scopes: <https://docs.synq.io/api-reference/getting-started>, <https://docs.synq.io/api-reference/scopes>
 
 ## Writing
 
