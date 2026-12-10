@@ -50,8 +50,8 @@ The namespace `app` marks an object that someone detached from its configuration
 provider does not update or delete such objects either, but it can take them over with
 `expected_config_namespace = "app"`.
 
-To move an object from OpenTofu to `synqcli`, use the take over of `synqcli` with
-`take_over_from: opentofu`. Then run `tofu state rm` with the resource address and remove the `resource`
+To move an object from OpenTofu to `synqcli`, add it to the `synqcli` file with its `id:` and
+`take_over_from: opentofu`, and deploy. A deploy with `--auto-confirm` also needs `--allow-take-over`. Then run `tofu state rm` with the resource address and remove the `resource`
 block.
 
 ## Edits in the app
