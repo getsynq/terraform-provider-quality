@@ -4,14 +4,14 @@ page_title: "quality_owner Resource - quality"
 subcategory: ""
 description: |-
   An owner is a team or a person that you can assign assets to, together with the notification channels (contacts) that receive the alerts about those assets. A quality_ownership assigns assets to an owner, so an owner gets no alerts until at least one ownership assigns it some assets.
-  To import an owner, use its id. The provider does not import or change an owner that another tool manages or that an integration syncs.
+  To import an owner, use its id. The provider does not change an owner that an integration syncs. To take over an owner that another tool manages, set expected_config_namespace.
 ---
 
 # quality_owner (Resource)
 
 An owner is a team or a person that you can assign assets to, together with the notification channels (`contacts`) that receive the alerts about those assets. A `quality_ownership` assigns assets to an owner, so an owner gets no alerts until at least one ownership assigns it some assets.
 
-To import an owner, use its `id`. The provider does not import or change an owner that another tool manages or that an integration syncs.
+To import an owner, use its `id`. The provider does not change an owner that an integration syncs. To take over an owner that another tool manages, set `expected_config_namespace`.
 
 ## Example Usage
 
@@ -41,6 +41,7 @@ resource "quality_owner" "finance" {
 ### Optional
 
 - `contacts` (Attributes List) Notification channels for this owner. A fired alert is delivered to every contact. (see [below for nested schema](#nestedatt--contacts))
+- `expected_config_namespace` (String) The config namespace of the tool that manages the owner now, for example a `synqcli` namespace. Set it to take the owner over from that tool. The apply then moves the owner to the namespace `opentofu`, and the owner keeps its id and its history. If the stored namespace is another one, the plan fails. The provider sends this value only while another namespace is stored, so you can keep it after the take over. Then remove the owner from the configuration of the other tool.
 
 ### Read-Only
 

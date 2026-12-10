@@ -4,7 +4,7 @@ page_title: "quality_data_product Resource - quality"
 subcategory: ""
 description: |-
   A data product is a named, owned group of assets that share a purpose. It has a membership definition, a priority and an optional folder.
-  To import a data product, use its id. The provider does not import or change a data product that another tool manages or that an integration syncs.
+  To import a data product, use its id. The provider does not change a data product that an integration syncs. To take over a data product that another tool manages, set expected_config_namespace.
   The provider compares definition by content: the order of the parts does not matter, and two query parts are equal if their canonical texts are equal. If the configuration does not set definition or priority, the provider keeps the stored value. If it does not set description or folder, the provider clears that value.
 ---
 
@@ -12,7 +12,7 @@ description: |-
 
 A data product is a named, owned group of assets that share a purpose. It has a membership definition, a priority and an optional folder.
 
-To import a data product, use its `id`. The provider does not import or change a data product that another tool manages or that an integration syncs.
+To import a data product, use its `id`. The provider does not change a data product that an integration syncs. To take over a data product that another tool manages, set `expected_config_namespace`.
 
 The provider compares `definition` by content: the order of the parts does not matter, and two `query` parts are equal if their canonical texts are equal. If the configuration does not set `definition` or `priority`, the provider keeps the stored value. If it does not set `description` or `folder`, the provider clears that value.
 
@@ -71,6 +71,7 @@ resource "quality_ownership" "finance" {
 
 - `definition` (Attributes) The membership definition: the parts that select the assets of the data product. If the configuration does not set it, the provider keeps the stored definition. (see [below for nested schema](#nestedatt--definition))
 - `description` (String) Optional longer description.
+- `expected_config_namespace` (String) The config namespace of the tool that manages the data product now, for example a `synqcli` namespace. Set it to take the data product over from that tool. The apply then moves the data product to the namespace `opentofu`, and the data product keeps its id and its history. If the stored namespace is another one, the plan fails. The provider sends this value only while another namespace is stored, so you can keep it after the take over. Then remove the data product from the configuration of the other tool.
 - `folder` (String) Optional free-text folder used to group products in the UI.
 - `priority` (String) The priority of the data product. If the configuration does not set it, the provider keeps the stored priority.
 

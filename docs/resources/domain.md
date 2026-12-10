@@ -4,7 +4,7 @@ page_title: "quality_domain Resource - quality"
 subcategory: ""
 description: |-
   A domain is a named area of ownership that groups the assets, data products and sub-domains of one part of the business. Domains form a hierarchy through parent_id, and a parent domain includes everything that its sub-domains contain.
-  To import a domain, use its id. The provider does not import or change a domain that another tool manages or that an integration syncs.
+  To import a domain, use its id. The provider does not change a domain that an integration syncs. To take over a domain that another tool manages, set expected_config_namespace.
   The provider compares definition by content: the order of the parts does not matter, and two query parts are equal if their canonical texts are equal. If the configuration does not set definition, the provider keeps the stored value. If it does not set description, the provider clears it. If it does not set parent_id, the provider clears it and the domain becomes a top-level domain.
   Destroying a domain is a soft delete. The API refuses to delete a domain that has sub-domains.
 ---
@@ -13,7 +13,7 @@ description: |-
 
 A domain is a named area of ownership that groups the assets, data products and sub-domains of one part of the business. Domains form a hierarchy through `parent_id`, and a parent domain includes everything that its sub-domains contain.
 
-To import a domain, use its `id`. The provider does not import or change a domain that another tool manages or that an integration syncs.
+To import a domain, use its `id`. The provider does not change a domain that an integration syncs. To take over a domain that another tool manages, set `expected_config_namespace`.
 
 The provider compares `definition` by content: the order of the parts does not matter, and two `query` parts are equal if their canonical texts are equal. If the configuration does not set `definition`, the provider keeps the stored value. If it does not set `description`, the provider clears it. If it does not set `parent_id`, the provider clears it and the domain becomes a top-level domain.
 
@@ -68,6 +68,7 @@ resource "quality_domain" "reporting" {
 
 - `definition` (Attributes) The membership definition: the parts that select the assets of the domain. If the configuration does not set it, the provider keeps the stored definition. (see [below for nested schema](#nestedatt--definition))
 - `description` (String) Optional longer description.
+- `expected_config_namespace` (String) The config namespace of the tool that manages the domain now, for example a `synqcli` namespace. Set it to take the domain over from that tool. The apply then moves the domain to the namespace `opentofu`, and the domain keeps its id and its history. If the stored namespace is another one, the plan fails. The provider sends this value only while another namespace is stored, so you can keep it after the take over. Then remove the domain from the configuration of the other tool.
 - `parent_id` (String) The `id` of the parent `quality_domain`. If set, this domain is a sub-domain. The parent must exist when the provider writes the domain.
 
 ### Read-Only

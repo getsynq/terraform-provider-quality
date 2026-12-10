@@ -105,18 +105,48 @@ first.
 ### Objects managed by another tool
 
 If an object has a config namespace that is neither empty nor `opentofu`, another tool manages it. For
-example, `synqcli` manages objects under its own namespace. The provider does not import such objects,
-and the plan fails with an error like this:
+example, `synqcli` manages objects under its own namespace. The import works, but the plan fails with an
+error like this:
 
 ```text
-Error: Cannot import the owner: another tool manages it
+Error: Cannot update the owner: another tool manages it
 ```
 
-The error names the namespace of the other tool. Only one tool can manage an object, and the provider
-cannot take an object over from another tool yet. To move the object to OpenTofu, create a new object
-with OpenTofu, then delete the old object with the other tool. For `synqcli`, remove the object from its
-file, and the next `synqcli deploy` deletes it. The new object gets a new `id`, so links to the old
-object, for example an `in_product` query that names its id, need an update.
+The error names the namespace of the other tool. Only one tool can manage an object. To move the object
+to OpenTofu, take it over: set `expected_config_namespace` to that namespace in the `resource` block.
+
+```terraform
+import {
+  to = quality_owner.finance
+  id = "5b0c7f43-6f8e-4b8e-9d3a-0f4c3a1e7b11"
+}
+
+resource "quality_owner" "finance" {
+  title                     = "Finance"
+  expected_config_namespace = "team-finance"
+  contacts = [
+    { slack = { channel = "#finance-data" } },
+  ]
+}
+```
+
+1. Run `tofu plan`. The plan shows an update that sets `config_namespace` to `opentofu`.
+2. Run `tofu apply`. The object moves to OpenTofu. It keeps its `id`, its history and its links.
+3. Remove the object from the configuration of the other tool. For `synqcli`, remove it from the file.
+   The next `synqcli deploy` does not delete it, because the object is no longer in its namespace.
+
+Do the steps in this order. If you remove the object from a `synqcli` file before the take over, the next
+`synqcli deploy` deletes the object.
+
+The apply fails if the stored namespace is not the one in `expected_config_namespace`, for example if a
+third tool took the object in the meantime. The take over also works for the namespace `app`, which
+marks an object that someone detached from its configuration in the app. An alert of a
+configuration-as-code deploy with no namespace has the empty namespace: set
+`expected_config_namespace = ""`.
+
+The provider sends `expected_config_namespace` only while another namespace is stored. You can keep it
+in the configuration after the take over, or remove it. If you remove it, the next plan shows an update of
+that attribute only.
 
 If OpenTofu should not manage the object, remove the `import` block and the `resource` block.
 
@@ -129,8 +159,15 @@ provider does not import or update them. Change such objects in the system they 
 ### Ownerships whose owner another tool manages
 
 An ownership has no config namespace of its own and falls under the namespace of its owner. The provider
-does not import an ownership whose owner is managed by another tool. Import the owner first, or move it
-to OpenTofu as described in the previous section.
+does not import an ownership whose owner is managed by another tool. Take the owner over first, as
+described in [Objects managed by another tool](#objects-managed-by-another-tool). The take over of the
+owner also moves its ownerships. Then import the ownerships.
+
+To take over an owner and its ownerships, use two applies:
+
+1. Take over the owner. Do not add the `import` blocks of its ownerships yet. If the state already holds
+   ownerships of this owner, apply only the owner, with `tofu apply -target=quality_owner.finance`.
+2. Add the `import` blocks and the `resource` blocks of the ownerships, and apply again.
 
 ## Stop managing an object
 
