@@ -1,11 +1,18 @@
 # Builds the provider and runs the unit tests with OpenTofu and with Terraform.
 # Checks that the generated files and the API pin are up to date.
+# A pull request that changes only Markdown outside docs/ runs nothing. The
+# ruleset requires aggregate_status, which passes when no check runs.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+    # docs/ is generated, so a change there still runs the generate check.
+    paths:
+      - "**"
+      - "!**.md"
+      - "docs/**"
 
 permissions:
   contents: read
