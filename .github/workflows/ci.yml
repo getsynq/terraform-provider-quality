@@ -1,13 +1,18 @@
 # Builds the provider and runs the unit tests with OpenTofu and with Terraform.
 # Checks that the generated files and the API pin are up to date.
-# A pull request that changes only Markdown files outside docs/ skips the steps.
-# The jobs still run and pass, because the ruleset requires their checks.
+# A pull request that changes only Markdown outside docs/ runs nothing. The
+# ruleset requires aggregate_status, which passes when no check runs.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+    # docs/ is generated, so a change there still runs the generate check.
+    paths:
+      - "**"
+      - "!**.md"
+      - "docs/**"
 
 permissions:
   contents: read
@@ -17,36 +22,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      code: ${{ steps.files.outputs.code }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: github.event_name == 'pull_request'
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      # docs/ is generated, so a change there still runs the checks.
-      - id: files
-        env:
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          code=true
-          if [ "$EVENT" = "pull_request" ]; then
-            other=$(git diff --name-only "$BASE...$HEAD" | grep -v -E '\.md$' || true)
-            generated=$(git diff --name-only "$BASE...$HEAD" | grep -E '^docs/' || true)
-            if [ -z "$other" ] && [ -z "$generated" ]; then code=false; fi
-          fi
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "Run the checks: $code"
-
   test:
     name: test (${{ matrix.cli }})
-    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -54,56 +31,46 @@ jobs:
       matrix:
         cli: [opentofu, terraform]
     steps:
-      - if: needs.changes.outputs.code == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: needs.changes.outputs.code == 'true'
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - if: needs.changes.outputs.code == 'true' && matrix.cli == 'opentofu'
+      - if: matrix.cli == 'opentofu'
         uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
           tofu_wrapper: false
-      - if: needs.changes.outputs.code == 'true' && matrix.cli == 'terraform'
+      - if: matrix.cli == 'terraform'
         uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_wrapper: false
       # The unit tests use the binary in TF_ACC_TERRAFORM_PATH. Set it, so that
       # a Terraform binary of the runner image is not used in the OpenTofu job.
-      - if: needs.changes.outputs.code == 'true'
-        name: Select the CLI for the tests
+      - name: Select the CLI for the tests
         env:
           CLI: ${{ matrix.cli }}
         run: |
           if [ "$CLI" = "opentofu" ]; then bin=tofu; else bin=terraform; fi
           echo "TF_ACC_TERRAFORM_PATH=$(command -v "$bin")" >> "$GITHUB_ENV"
           "$bin" version
-      - if: needs.changes.outputs.code == 'true'
-        run: make build vet test
-      - if: needs.changes.outputs.code == 'true'
-        name: Validate the examples
+      - run: make build vet test
+      - name: Validate the examples
         run: TF_CLI="$TF_ACC_TERRAFORM_PATH" ./scripts/validate-examples.sh
 
   generate:
-    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - if: needs.changes.outputs.code == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: needs.changes.outputs.code == 'true'
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - if: needs.changes.outputs.code == 'true'
-        name: Check the API pin
+      - name: Check the API pin
         run: ./scripts/check-api-pin.sh
-      - if: needs.changes.outputs.code == 'true'
-        name: Check the format
+      - name: Check the format
         run: |
           files=$(gofmt -l .)
           if [ -n "$files" ]; then
@@ -112,10 +79,8 @@ jobs:
             exit 1
           fi
       # tfplugindocs downloads Terraform itself if it is not in PATH.
-      - if: needs.changes.outputs.code == 'true'
-        run: make generate
-      - if: needs.changes.outputs.code == 'true'
-        name: Check that the generated files are committed
+      - run: make generate
+      - name: Check that the generated files are committed
         run: |
           git add --all --intent-to-add
           if ! git diff --exit-code; then
