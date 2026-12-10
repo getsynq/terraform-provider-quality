@@ -269,8 +269,10 @@ func TestOwnerRefusesOtherNamespace(t *testing.T) {
 		ProtoV6ProviderFactories: qacctest.Factories(c),
 		Steps: []resource.TestStep{
 			{
+				// The import passes. The plan refuses the update and tells how
+				// to take the owner over.
 				Config:      importBlock(foreign) + config("Finance", "#finance-data"),
-				ExpectError: regexp.MustCompile(`(?s)Cannot import the owner: another tool manages it.*"synqcli"`),
+				ExpectError: regexp.MustCompile(`(?s)Cannot update the owner: another tool manages it.*expected_config_namespace = "synqcli"`),
 			},
 			{
 				Config: config("Finance", "#finance-data"),
@@ -282,7 +284,7 @@ func TestOwnerRefusesOtherNamespace(t *testing.T) {
 			{
 				PreConfig:   setNamespace("synqcli"),
 				Config:      config("Finance analytics", "#finance-data"),
-				ExpectError: regexp.MustCompile(`(?s)Cannot update the owner: another tool manages it.*tofu state rm`),
+				ExpectError: regexp.MustCompile(`(?s)Cannot update the owner: another tool manages it.*tofu\s+state\s+rm`),
 			},
 			{
 				Config: config("Finance", "#finance-data"),
@@ -300,6 +302,77 @@ func TestOwnerRefusesOtherNamespace(t *testing.T) {
 	if o, ok := fake.Owner(foreign); !ok || o.Title != "Finance" || o.GetConfigNamespace() != "synqcli" {
 		t.Errorf("the owner of the other namespace changed: %v", o)
 	}
+}
+
+// takeOverConfig is config with expected_config_namespace.
+func takeOverConfig(title, expected string) string {
+	return fmt.Sprintf(`
+resource "quality_owner" "test" {
+  title                     = %q
+  expected_config_namespace = %q
+  contacts = [
+    { slack = { channel = "#finance-data" } },
+    { users = { user_emails = ["alice@example.com"] } },
+  ]
+}
+`, title, expected)
+}
+
+func TestOwnerTakeOver(t *testing.T) {
+	fake, c := fakeapi.Start(t)
+	const id = "5b0c7f43-6f8e-4b8e-9d3a-0f4c3a1e7b15"
+	fake.PutOwner(&ownersv1.Owner{Id: id, Title: "Finance", ConfigNamespace: proto.String("synqcli")})
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: qacctest.Factories(c),
+		Steps: []resource.TestStep{
+			{
+				// Another namespace than the stored one fails at plan time.
+				Config:      importBlock(id) + takeOverConfig("Finance", "team-b"),
+				ExpectError: regexp.MustCompile(`(?s)Cannot update the owner.*stored\s+namespace is "synqcli"`),
+			},
+			{
+				Config: importBlock(id) + takeOverConfig("Finance analytics", "synqcli"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(addr, plancheck.ResourceActionUpdate),
+						plancheck.ExpectKnownValue(addr, tfjsonpath.New("config_namespace"), knownvalue.StringExact(common.Namespace)),
+					},
+					// The configuration keeps expected_config_namespace, and
+					// the next plan is empty.
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(addr, "config_namespace", common.Namespace),
+					func(*terraform.State) error {
+						o, _ := fake.Owner(id)
+						if o.GetConfigNamespace() != common.Namespace || o.Title != "Finance analytics" {
+							return fmt.Errorf("stored owner = %v, want the take over", o)
+						}
+						w := writes(fake)
+						if len(w) != 1 || w[0].GetExpectedConfigNamespace() != "synqcli" {
+							return fmt.Errorf("writes = %v, want one take over", w)
+						}
+						return nil
+					},
+				),
+			},
+			{
+				// After the take over, an update does not send
+				// expected_config_namespace.
+				Config: takeOverConfig("Finance", "synqcli"),
+				Check: func(*terraform.State) error {
+					w := writes(fake)
+					if len(w) != 2 || w[1].ExpectedConfigNamespace != nil {
+						return fmt.Errorf("writes = %v, want an update without expected_config_namespace", w)
+					}
+					return nil
+				},
+			},
+			{
+				Config: config("Finance", "#finance-data"),
+			},
+		},
+	})
 }
 
 func TestOwnerRefusesIntegrationSource(t *testing.T) {

@@ -3,8 +3,10 @@
 # A list or a map adds no path element. The generator fails on a path that does
 # not exist. See cmd/protoc-gen-quality-tfschema/config.go for each key.
 #
-# Request-control fields (actor, expected_config_namespace, config_origin,
-# validate_only) are not attributes: the provider sets them itself.
+# Request-control fields (actor, config_origin, validate_only) are not
+# attributes: the provider sets them itself. expected_config_namespace is an
+# attribute, as the user decides to take an object over. The resource sends it
+# only for a take over (common.ExpectedNamespace).
 
 resources:
   - name: quality_owner
@@ -12,7 +14,6 @@ resources:
     read: synq.owners.v1.Owner
     exclude:
       - actor
-      - expected_config_namespace
       - config_origin
       - validate_only
       # The provider refuses an owner with a source other than SOURCE_SYNQ.
@@ -37,6 +38,12 @@ resources:
       # provider always sends the full list.
       - contacts
     description:
+      expected_config_namespace: >-
+        The config namespace of the tool that manages the owner now, for example a `synqcli` namespace.
+        Set it to take the owner over from that tool. The apply then moves the owner to the namespace
+        `opentofu`, and the owner keeps its id and its history. If the stored namespace is another one,
+        the plan fails. The provider sends this value only while another namespace is stored, so you can
+        keep it after the take over. Then remove the owner from the configuration of the other tool.
       # The proto comments name proto packages and RPCs. The docs name the
       # attributes and data sources of the provider.
       id: >-
@@ -145,7 +152,6 @@ resources:
     read: synq.dataproducts.v2.Dataproduct
     exclude:
       - actor
-      - expected_config_namespace
       - config_origin
       - validate_only
       # The provider refuses a data product with a source other than SOURCE_SYNQ.
@@ -182,6 +188,13 @@ resources:
       # the same canonical form.
       definition.parts.query.resolver_ql: resolverql
     description:
+      expected_config_namespace: >-
+        The config namespace of the tool that manages the data product now, for example a `synqcli`
+        namespace. Set it to take the data product over from that tool. The apply then moves the data
+        product to the namespace `opentofu`, and the data product keeps its id and its history. If the
+        stored namespace is another one, the plan fails. The provider sends this value only while
+        another namespace is stored, so you can keep it after the take over. Then remove the data
+        product from the configuration of the other tool.
       # Entity ids are opaque. A user gets one from a lookup and never
       # constructs it.
       id: >-
@@ -212,7 +225,6 @@ resources:
     read: synq.domains.v2.Domain
     exclude:
       - actor
-      - expected_config_namespace
       - config_origin
       - validate_only
       # The provider refuses a domain with a source other than SOURCE_SYNQ.
@@ -247,6 +259,12 @@ resources:
       # the same canonical form.
       definition.parts.query.resolver_ql: resolverql
     description:
+      expected_config_namespace: >-
+        The config namespace of the tool that manages the domain now, for example a `synqcli` namespace.
+        Set it to take the domain over from that tool. The apply then moves the domain to the namespace
+        `opentofu`, and the domain keeps its id and its history. If the stored namespace is another one,
+        the plan fails. The provider sends this value only while another namespace is stored, so you can
+        keep it after the take over. Then remove the domain from the configuration of the other tool.
       id: >-
         The UUID of the domain. The provider generates it on create. Use it to import the domain, as
         the `parent_id` of a sub-domain, and wherever another API takes a domain reference, for
@@ -403,7 +421,6 @@ resources:
     upsert: synq.alerts.services.v2.UpsertRequest
     read: synq.alerts.v2.Alert
     exclude:
-      - expected_config_namespace
       - config_origin
       - validate_only
       - created_at
@@ -442,6 +459,14 @@ resources:
       - issue_lifecycle.trigger.resolver_ql
       - schema_change.trigger.resolver_ql
     description:
+      expected_config_namespace: >-
+        The config namespace of the tool that manages the alert now, for example a `synqcli` namespace.
+        Set it to take the alert over from that tool. The apply then moves the alert to the namespace
+        `opentofu`, and the alert keeps its id and its history. If the stored namespace is another one,
+        the plan fails. The provider sends this value only while another namespace is stored, so you can
+        keep it after the take over. Then remove the alert from the configuration of the other tool.
+        An alert of a deploy with no namespace has the empty namespace: set the empty string to take it
+        over.
       # The proto comment names request fields that the provider sets itself.
       config_namespace: >-
         The config namespace of the tool that manages this alert. A write that sets a namespace

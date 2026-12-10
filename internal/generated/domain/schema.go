@@ -64,19 +64,24 @@ func Schema() schema.Schema {
 				Description: "The config namespace of the tool that manages this domain. It is empty if no tool manages the domain. A write with a different namespace fails. `opentofu` is the namespace of this provider. `app` marks a domain that a user detached from its configuration in the app.",
 				Computed:    true,
 			},
+			"expected_config_namespace": schema.StringAttribute{
+				Description: "The config namespace of the tool that manages the domain now, for example a `synqcli` namespace. Set it to take the domain over from that tool. The apply then moves the domain to the namespace `opentofu`, and the domain keeps its id and its history. If the stored namespace is another one, the plan fails. The provider sends this value only while another namespace is stored, so you can keep it after the take over. Then remove the domain from the configuration of the other tool.",
+				Optional:    true,
+			},
 		},
 	}
 }
 
 // Model is the state and the plan of quality_domain.
 type Model struct {
-	Id              types.String `tfsdk:"id"`
-	Name            types.String `tfsdk:"name"`
-	Description     types.String `tfsdk:"description"`
-	ParentId        types.String `tfsdk:"parent_id"`
-	Definition      types.Object `tfsdk:"definition"`
-	Etag            types.String `tfsdk:"etag"`
-	ConfigNamespace types.String `tfsdk:"config_namespace"`
+	Id                      types.String `tfsdk:"id"`
+	Name                    types.String `tfsdk:"name"`
+	Description             types.String `tfsdk:"description"`
+	ParentId                types.String `tfsdk:"parent_id"`
+	Definition              types.Object `tfsdk:"definition"`
+	Etag                    types.String `tfsdk:"etag"`
+	ConfigNamespace         types.String `tfsdk:"config_namespace"`
+	ExpectedConfigNamespace types.String `tfsdk:"expected_config_namespace"`
 }
 
 // ToProto converts the model to the upsert message. It does not set a
@@ -107,6 +112,9 @@ func (m Model) ToProto(ctx context.Context) (*domainsv2.UpsertRequest, diag.Diag
 	}
 	if !m.ConfigNamespace.IsNull() && !m.ConfigNamespace.IsUnknown() {
 		msg.SetConfigNamespace(m.ConfigNamespace.ValueString())
+	}
+	if !m.ExpectedConfigNamespace.IsNull() && !m.ExpectedConfigNamespace.IsUnknown() {
+		msg.SetExpectedConfigNamespace(m.ExpectedConfigNamespace.ValueString())
 	}
 	return msg, diags
 }

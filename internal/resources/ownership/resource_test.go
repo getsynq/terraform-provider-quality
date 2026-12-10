@@ -389,11 +389,11 @@ func TestOwnershipRefusesOtherNamespace(t *testing.T) {
 		Steps: []resource.TestStep{
 			{
 				Config:      importBlock(foreign) + queryConfig(fmt.Sprintf("%q", ownerA), rql, ""),
-				ExpectError: regexp.MustCompile(`(?s)Cannot import the ownership: another tool manages it.*"synqcli"`),
+				ExpectError: regexp.MustCompile(`(?s)Cannot import the ownership: another tool manages its owner.*"synqcli".*expected_config_namespace = "synqcli"`),
 			},
 			{
 				Config:      queryConfig(fmt.Sprintf("%q", ownerA), rql, ""),
-				ExpectError: regexp.MustCompile(`(?s)Cannot create the ownership: another tool manages its owner.*"synqcli"`),
+				ExpectError: regexp.MustCompile(`(?s)Cannot create the ownership: another tool manages its owner.*"synqcli".*take the owner over\s+first`),
 			},
 			{Config: queryConfig(fmt.Sprintf("%q", ownerB), rql, "")},
 			{

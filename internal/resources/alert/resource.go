@@ -71,7 +71,7 @@ func (r *alertResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 		"schema changes on the selected assets, or `incident_lifecycle` for incident state changes." +
 		"\n\nThe `fqn` identifies the alert. Changing `fqn`, the alert kind or the `owner` forces replacement. " +
 		"If an alert with the same `fqn` already exists, the create fails, so import that alert with its `fqn` " +
-		"instead. If the configuration does not set `is_disabled`, the provider keeps the stored value, so people " +
+		"instead. To take over an alert that another tool manages, set `expected_config_namespace`. If the configuration does not set `is_disabled`, the provider keeps the stored value, so people " +
 		"can pause the alert in the app."
 	resp.Schema = s
 }
@@ -94,14 +94,16 @@ func (r *alertResource) Configure(_ context.Context, req resource.ConfigureReque
 }
 
 // upsertRequest builds the upsert of m. etag is the etag of the last read, or
-// nil on create.
-func upsertRequest(ctx context.Context, m gen.Model, etag *string, validateOnly bool) (*servicesv2.UpsertRequest, diag.Diagnostics) {
+// nil on create. stored is the config namespace of the last read, null if the
+// alert has none.
+func upsertRequest(ctx context.Context, m gen.Model, etag *string, stored types.String, validateOnly bool) (*servicesv2.UpsertRequest, diag.Diagnostics) {
 	req, diags := m.ToProto(ctx)
 	if diags.HasError() {
 		return nil, diags
 	}
 	req.Etag = etag
 	req.ConfigNamespace = proto.String(common.Namespace)
+	req.ExpectedConfigNamespace = expectedNamespace(stored)
 	req.ValidateOnly = validateOnly
 	return req, diags
 }
@@ -118,20 +120,57 @@ func (r *alertResource) getAlert(ctx context.Context, fqn string) (*alertsv2.Ale
 	return a, ok && a != nil, nil
 }
 
+// storedNamespace is the config namespace of a, null if a has none. An empty
+// namespace is not null: a deploy with no namespace manages that alert.
+func storedNamespace(a *alertsv2.Alert) types.String {
+	if !a.HasConfigNamespace() {
+		return types.StringNull()
+	}
+	return types.StringValue(a.GetConfigNamespace())
+}
+
+// expectedNamespace is the expected_config_namespace of a write. stored is the
+// config namespace of the last read. As common.ExpectedNamespace, but an empty
+// stored namespace is foreign too.
+func expectedNamespace(stored types.String) *string {
+	if !stored.IsNull() && !stored.IsUnknown() && stored.ValueString() == "" {
+		return proto.String("")
+	}
+	return common.ExpectedNamespace(common.StringValue(stored))
+}
+
 // guard is the namespace guard of AGENTS.md § One tool for each object. An
 // alert has no source. Its config namespace can be set to "": a deploy with
-// no namespace manages that alert. Only an unset namespace is free.
-func guard(op common.Operation, a *alertsv2.Alert) diag.Diagnostics {
-	if a.HasConfigNamespace() && a.GetConfigNamespace() == "" {
-		var diags diag.Diagnostics
-		diags.AddError(fmt.Sprintf("Cannot %s the alert: another tool manages it", op),
-			fmt.Sprintf("The alert %q has an empty config namespace. A configuration-as-code deploy that "+
-				"declares no namespace manages it, so the provider does not %s it. Decide which tool manages "+
-				"the alert. To stop managing it with OpenTofu, run `tofu state rm` with the resource address "+
-				"and remove the resource from the configuration. Nothing is deleted.", a.GetFqn(), op))
-		return diags
+// no namespace manages that alert. Only an unset namespace is free. stored is
+// the stored config namespace (storedNamespace), and expected is the
+// expected_config_namespace of the plan.
+func guard(op common.Operation, fqn string, stored, expected types.String) diag.Diagnostics {
+	if stored.IsNull() || stored.IsUnknown() {
+		return nil
 	}
-	return common.CheckOwnership(op, kind, a.GetFqn(), a.GetConfigNamespace(), "")
+	if stored.ValueString() != "" {
+		return common.CheckOwnership(op, kind, fqn, stored.ValueString(), "", common.StringValue(expected))
+	}
+	// An empty stored namespace. expected must be the empty string, not null.
+	if op == common.OpImport || (op == common.OpUpdate && !expected.IsNull() && !expected.IsUnknown() && expected.ValueString() == "") {
+		return nil
+	}
+	detail := fmt.Sprintf("The alert %q has an empty config namespace. A configuration-as-code deploy that "+
+		"declares no namespace manages it, so the provider does not %s it.\n\n", fqn, op)
+	if op == common.OpDelete {
+		detail += "To stop managing it with OpenTofu, run `tofu state rm` with the resource address " +
+			"and remove the resource from the configuration. Nothing is deleted. To delete it, take it over " +
+			"first: set `expected_config_namespace = \"\"` and apply."
+	} else {
+		detail += "To take it over, set `expected_config_namespace = \"\"` in the resource. The apply then moves " +
+			"the alert to the config namespace \"" + common.Namespace + "\". After the apply, remove the alert from " +
+			"the configuration of the other tool. To leave it to the other tool, run `tofu state rm` with the " +
+			"resource address, or remove the import block, and remove the resource from the configuration. " +
+			"Nothing is deleted."
+	}
+	var diags diag.Diagnostics
+	diags.AddError(fmt.Sprintf("Cannot %s the alert: another tool manages it", op), detail)
+	return diags
 }
 
 // fromAPI writes the stored alert into m.
@@ -275,7 +314,7 @@ func (r *alertResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 		etag = common.Etag(state.Etag)
 	}
 	if !creating {
-		if d := common.CheckPlannedUpdate("alert", state.Id.ValueString(), state.ConfigNamespace); d.HasError() {
+		if d := guard(common.OpUpdate, state.Id.ValueString(), state.ConfigNamespace, plan.ExpectedConfigNamespace); d.HasError() {
 			resp.Diagnostics.Append(d...)
 			return
 		}
@@ -320,7 +359,7 @@ func (r *alertResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 		ConfiguredUnknown: unknown,
 		Action:            action,
 		Send: func(ctx context.Context) error {
-			rq, diags := upsertRequest(ctx, plan, etag, true)
+			rq, diags := upsertRequest(ctx, plan, etag, state.ConfigNamespace, true)
 			if diags.HasError() {
 				// The apply shows the same error.
 				return nil
@@ -381,7 +420,7 @@ func (r *alertResource) Create(ctx context.Context, req resource.CreateRequest, 
 		resp.Diagnostics.Append(fqnExists(fqn))
 		return
 	}
-	r.upsert(ctx, &plan, nil, "create the alert", &resp.Diagnostics)
+	r.upsert(ctx, &plan, nil, types.StringNull(), "create the alert", &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -401,12 +440,12 @@ func (r *alertResource) Update(ctx context.Context, req resource.UpdateRequest, 
 		return
 	}
 	if found {
-		resp.Diagnostics.Append(guard(common.OpUpdate, stored)...)
+		resp.Diagnostics.Append(guard(common.OpUpdate, stored.GetFqn(), storedNamespace(stored), plan.ExpectedConfigNamespace)...)
 		if resp.Diagnostics.HasError() {
 			return
 		}
 	}
-	r.upsert(ctx, &plan, common.Etag(state.Etag), "update the alert", &resp.Diagnostics)
+	r.upsert(ctx, &plan, common.Etag(state.Etag), storedNamespace(stored), "update the alert", &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -414,8 +453,8 @@ func (r *alertResource) Update(ctx context.Context, req resource.UpdateRequest, 
 }
 
 // upsert writes m and sets m from the stored alert.
-func (r *alertResource) upsert(ctx context.Context, m *gen.Model, etag *string, action string, diags *diag.Diagnostics) {
-	rq, d := upsertRequest(ctx, *m, etag, false)
+func (r *alertResource) upsert(ctx context.Context, m *gen.Model, etag *string, stored types.String, action string, diags *diag.Diagnostics) {
+	rq, d := upsertRequest(ctx, *m, etag, stored, false)
 	diags.Append(d...)
 	if diags.HasError() {
 		return
@@ -450,7 +489,7 @@ func (r *alertResource) Read(ctx context.Context, req resource.ReadRequest, resp
 		return
 	}
 	if importing {
-		resp.Diagnostics.Append(guard(common.OpImport, a)...)
+		resp.Diagnostics.Append(guard(common.OpImport, a.GetFqn(), storedNamespace(a), types.StringNull())...)
 		if resp.Diagnostics.HasError() {
 			return
 		}
@@ -477,7 +516,7 @@ func (r *alertResource) Delete(ctx context.Context, req resource.DeleteRequest, 
 	if !found {
 		return
 	}
-	resp.Diagnostics.Append(guard(common.OpDelete, stored)...)
+	resp.Diagnostics.Append(guard(common.OpDelete, stored.GetFqn(), storedNamespace(stored), types.StringNull())...)
 	if resp.Diagnostics.HasError() {
 		return
 	}

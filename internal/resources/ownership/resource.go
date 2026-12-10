@@ -109,7 +109,9 @@ func (r *ownershipResource) getOwner(ctx context.Context, id string) (*ownersv1.
 
 // guard reads the owner of the stored ownership and runs the namespace guard.
 // An ownership has no config namespace of its own: the namespace of its owner
-// covers it. If the owner is gone, the guard passes.
+// covers it. If the owner is gone, the guard passes. An ownership has no take
+// over: the take over of its owner moves it too. So the guard refuses an
+// import, an update and a delete under an owner of another tool.
 func (r *ownershipResource) guard(ctx context.Context, op common.Operation, o *ownersv1.Ownership) diag.Diagnostics {
 	var diags diag.Diagnostics
 	owner, found, err := r.getOwner(ctx, o.GetOwnerId())
@@ -120,7 +122,14 @@ func (r *ownershipResource) guard(ctx context.Context, op common.Operation, o *o
 	if !found {
 		return diags
 	}
-	return common.CheckOwnership(op, kind, o.GetId(), owner.GetConfigNamespace(), "")
+	if ns := owner.GetConfigNamespace(); common.Foreign(ns) {
+		diags.AddError(fmt.Sprintf("Cannot %s the ownership: another tool manages its owner", op),
+			fmt.Sprintf("The ownership %q belongs to the owner %q, which has the config namespace %q. "+
+				"Another tool manages the owner and its ownerships, so the provider does not %s the ownership.\n\n%s",
+				o.GetId(), o.GetOwnerId(), ns, op, takeOverOwner(ns)))
+		return diags
+	}
+	return common.CheckOwnership(op, kind, o.GetId(), owner.GetConfigNamespace(), "", "")
 }
 
 // foreignOwner is the error of a write under an owner that another config
@@ -130,8 +139,17 @@ func foreignOwner(action, ownerID, namespace string) diag.Diagnostic {
 		fmt.Sprintf("Cannot %s: another tool manages its owner", action),
 		fmt.Sprintf("The owner %q has the config namespace %q. Another tool manages the owner and its "+
 			"ownerships, so the provider does not write an ownership of this owner. "+
-			"Manage the ownership in the tool that uses the config namespace %q, or set another owner_id.",
-			ownerID, namespace, namespace))
+			"Manage the ownership in the tool that uses the config namespace %q, or set another owner_id.\n\n%s",
+			ownerID, namespace, namespace, takeOverOwner(namespace)))
+}
+
+// takeOverOwner tells how to take over the ownerships of an owner of the
+// config namespace namespace.
+func takeOverOwner(namespace string) string {
+	return fmt.Sprintf("To manage the ownerships of this owner with OpenTofu, take the owner over first: "+
+		"set `expected_config_namespace = %q` in its `quality_owner` resource and apply only that resource "+
+		"(`-target` with its address). The take over moves the ownerships of the owner too. "+
+		"Then add or import the ownerships.", namespace)
 }
 
 // sameID tells if a configured id and a stored id name the same object. The
