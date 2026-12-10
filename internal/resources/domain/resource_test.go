@@ -377,8 +377,10 @@ func TestDomainRefusesOtherNamespace(t *testing.T) {
 		ProtoV6ProviderFactories: qacctest.Factories(c),
 		Steps: []resource.TestStep{
 			{
+				// The import passes. The plan refuses the update and tells how
+				// to take the domain over.
 				Config:      importBlock(foreignID) + config("Finance", ""),
-				ExpectError: regexp.MustCompile(`(?s)Cannot import the domain: another tool manages it.*"synqcli"`),
+				ExpectError: regexp.MustCompile(`(?s)Cannot update the domain: another tool manages it.*expected_config_namespace = "synqcli"`),
 			},
 			{
 				Config: config("Finance", ""),
@@ -390,7 +392,7 @@ func TestDomainRefusesOtherNamespace(t *testing.T) {
 			{
 				PreConfig:   setNamespace("synqcli"),
 				Config:      config("Finance marts", ""),
-				ExpectError: regexp.MustCompile(`(?s)Cannot update the domain: another tool manages it.*tofu state rm`),
+				ExpectError: regexp.MustCompile(`(?s)Cannot update the domain: another tool manages it.*tofu\s+state\s+rm`),
 			},
 			{
 				Config: config("Finance", ""),
@@ -408,6 +410,51 @@ func TestDomainRefusesOtherNamespace(t *testing.T) {
 	if d, ok := fake.Domain(foreignID); !ok || d.Name != "Finance" || d.GetConfigNamespace() != "synqcli" {
 		t.Errorf("the domain of the other namespace changed: %v", d)
 	}
+}
+
+func TestDomainTakeOver(t *testing.T) {
+	fake, c := fakeapi.Start(t)
+	fake.PutDomain(&domainsv2.Domain{Id: foreignID, Name: "Finance", ConfigNamespace: proto.String("synqcli")})
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: qacctest.Factories(c),
+		Steps: []resource.TestStep{
+			{
+				Config:      importBlock(foreignID) + config("Finance", `expected_config_namespace = "team-b"`),
+				ExpectError: regexp.MustCompile(`(?s)Cannot update the domain.*stored\s+namespace is "synqcli"`),
+			},
+			{
+				Config: importBlock(foreignID) + config("Finance marts", `expected_config_namespace = "synqcli"`),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply:             []plancheck.PlanCheck{plancheck.ExpectResourceAction(addr, plancheck.ResourceActionUpdate)},
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(addr, "config_namespace", common.Namespace),
+					func(*terraform.State) error {
+						d, _ := fake.Domain(foreignID)
+						if d.GetConfigNamespace() != common.Namespace || d.Name != "Finance marts" {
+							return fmt.Errorf("stored domain = %v, want the take over", d)
+						}
+						w := writes(fake)
+						if len(w) != 1 || w[0].GetExpectedConfigNamespace() != "synqcli" {
+							return fmt.Errorf("writes = %v, want one take over", w)
+						}
+						return nil
+					},
+				),
+			},
+			{
+				Config: config("Finance", `expected_config_namespace = "synqcli"`),
+				Check: func(*terraform.State) error {
+					w := writes(fake)
+					if len(w) != 2 || w[1].ExpectedConfigNamespace != nil {
+						return fmt.Errorf("writes = %v, want an update without expected_config_namespace", w)
+					}
+					return nil
+				},
+			},
+		},
+	})
 }
 
 func TestDomainRefusesIntegrationSource(t *testing.T) {

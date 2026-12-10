@@ -392,8 +392,10 @@ func TestDataProductRefusesOtherNamespace(t *testing.T) {
 		ProtoV6ProviderFactories: qacctest.Factories(c),
 		Steps: []resource.TestStep{
 			{
+				// The import passes. The plan refuses the update and tells how
+				// to take the data product over.
 				Config:      importBlock(foreignID) + config("Finance", ""),
-				ExpectError: regexp.MustCompile(`(?s)Cannot import the data product: another tool manages it.*"synqcli"`),
+				ExpectError: regexp.MustCompile(`(?s)Cannot update the data product: another tool manages it.*expected_config_namespace = "synqcli"`),
 			},
 			{
 				Config: config("Finance", ""),
@@ -405,7 +407,7 @@ func TestDataProductRefusesOtherNamespace(t *testing.T) {
 			{
 				PreConfig:   setNamespace("synqcli"),
 				Config:      config("Finance marts", ""),
-				ExpectError: regexp.MustCompile(`(?s)Cannot update the data product: another tool manages it.*tofu state rm`),
+				ExpectError: regexp.MustCompile(`(?s)Cannot update the data product: another tool manages it.*tofu\s+state\s+rm`),
 			},
 			{
 				Config: config("Finance", ""),
@@ -423,6 +425,51 @@ func TestDataProductRefusesOtherNamespace(t *testing.T) {
 	if d, ok := fake.Dataproduct(foreignID); !ok || d.Title != "Finance" || d.GetConfigNamespace() != "synqcli" {
 		t.Errorf("the data product of the other namespace changed: %v", d)
 	}
+}
+
+func TestDataProductTakeOver(t *testing.T) {
+	fake, c := fakeapi.Start(t)
+	fake.PutDataproduct(&dataproductsv2.Dataproduct{Id: foreignID, Title: "Finance", ConfigNamespace: proto.String("synqcli")})
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: qacctest.Factories(c),
+		Steps: []resource.TestStep{
+			{
+				Config:      importBlock(foreignID) + config("Finance", `expected_config_namespace = "team-b"`),
+				ExpectError: regexp.MustCompile(`(?s)Cannot update the data product.*stored\s+namespace is "synqcli"`),
+			},
+			{
+				Config: importBlock(foreignID) + config("Finance marts", `expected_config_namespace = "synqcli"`),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply:             []plancheck.PlanCheck{plancheck.ExpectResourceAction(addr, plancheck.ResourceActionUpdate)},
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(addr, "config_namespace", common.Namespace),
+					func(*terraform.State) error {
+						d, _ := fake.Dataproduct(foreignID)
+						if d.GetConfigNamespace() != common.Namespace || d.Title != "Finance marts" {
+							return fmt.Errorf("stored data product = %v, want the take over", d)
+						}
+						w := writes(fake)
+						if len(w) != 1 || w[0].GetExpectedConfigNamespace() != "synqcli" {
+							return fmt.Errorf("writes = %v, want one take over", w)
+						}
+						return nil
+					},
+				),
+			},
+			{
+				Config: config("Finance", `expected_config_namespace = "synqcli"`),
+				Check: func(*terraform.State) error {
+					w := writes(fake)
+					if len(w) != 2 || w[1].ExpectedConfigNamespace != nil {
+						return fmt.Errorf("writes = %v, want an update without expected_config_namespace", w)
+					}
+					return nil
+				},
+			},
+		},
+	})
 }
 
 func TestDataProductRefusesIntegrationSource(t *testing.T) {

@@ -38,12 +38,21 @@ Decide which tool should manage the object:
 
 - To leave the object with the other tool, stop managing it with OpenTofu: run `tofu state rm` with the
   resource address and remove the `resource` block. This does not delete anything.
-- To manage the object with OpenTofu again, create a new object with OpenTofu and delete the old one
-  with the other tool. The provider cannot take an object back from another tool yet. Removing an object
-  from a `synqcli` file does not free it: the next `synqcli deploy` deletes it.
+- To manage the object with OpenTofu again, take it over: set `expected_config_namespace` to the
+  namespace in the error, and apply. Then remove the object from the configuration of the other tool.
+  See [Objects managed by another tool](importing#objects-managed-by-another-tool).
+
+Do not remove an object from a `synqcli` file to free it. The next `synqcli deploy` deletes the object.
+Take it over with OpenTofu first. After the take over, the object is no longer in the `synqcli`
+namespace, so `synqcli` does not delete it.
 
 The namespace `app` marks an object that someone detached from its configuration in the app. The
-provider does not update or delete such objects either.
+provider does not update or delete such objects either, but it can take them over with
+`expected_config_namespace = "app"`.
+
+To move an object from OpenTofu to `synqcli`, add it to the `synqcli` file with its `id:` and
+`take_over_from: opentofu`, and deploy. A deploy with `--auto-confirm` also needs `--allow-take-over`. Then run `tofu state rm` with the resource address and remove the `resource`
+block.
 
 ## Edits in the app
 

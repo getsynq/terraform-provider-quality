@@ -208,7 +208,7 @@ The steps:
 - An alert can have the namespace `""`: a configuration-as-code deploy with no namespace. Only an unset namespace is free.
 - `is_disabled` is Optional and Computed. A delete that returns `NOT_FOUND` succeeds. Each delete sends the namespace.
 - The server stores the severities and the incident states in their enum order, names a template block that has no name, and ignores the template of a kind other than `issue_lifecycle`. The read keeps the configured value in each case.
-- `take_over_from` is not done. See § Open questions.
+- The take over is `expected_config_namespace`, as for the other resources. An alert of a deploy with no namespace needs `expected_config_namespace = ""`.
 - The plan check is on since A5 runs in every region.
 - The acceptance tests passed against a local API server on 2026-12-08.
 
@@ -344,4 +344,3 @@ These decisions change or add to `DESIGN.md`.
 
 - The registries need the GitHub repository name `terraform-provider-<name>`. Is the name `terraform-provider-quality`, with the registry address `getsynq/quality`?
 - Does an API client with `SCOPE_USER_EDIT` count as an Admin for `BatchSetUserRoles`? Check it in the WP10 acceptance test.
-- Does each resource need `take_over_from`, an attribute that sends `expected_config_namespace`? Without it, a user must remove the object from the other tool before the import.

@@ -50,8 +50,8 @@ func (r *ownerResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 		"the notification channels (`contacts`) that receive the alerts about those assets. " +
 		"A `quality_ownership` assigns assets to an owner, so an owner gets no alerts until at least one " +
 		"ownership assigns it some assets.\n\n" +
-		"To import an owner, use its `id`. The provider does not import or change an owner that another tool " +
-		"manages or that an integration syncs."
+		"To import an owner, use its `id`. The provider does not change an owner that an integration syncs. " +
+		"To take over an owner that another tool manages, set `expected_config_namespace`."
 }
 
 func (r *ownerResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
@@ -78,14 +78,15 @@ func pathMapper(field string) (path.Path, bool) {
 }
 
 // upsertRequest builds the upsert of m. etag is the etag of the last read, or
-// nil on create.
-func upsertRequest(ctx context.Context, m gen.Model, etag *string, validateOnly bool) (*ownersv1.UpsertOwnerRequest, diag.Diagnostics) {
+// nil on create. stored is the config namespace of the last read.
+func upsertRequest(ctx context.Context, m gen.Model, etag *string, stored string, validateOnly bool) (*ownersv1.UpsertOwnerRequest, diag.Diagnostics) {
 	req, diags := m.ToProto(ctx)
 	if diags.HasError() {
 		return nil, diags
 	}
 	req.Etag = etag
 	req.ConfigNamespace = proto.String(common.Namespace)
+	req.ExpectedConfigNamespace = common.ExpectedNamespace(stored)
 	req.ValidateOnly = validateOnly
 	return req, diags
 }
@@ -108,8 +109,10 @@ func fromAPI(ctx context.Context, m *gen.Model, o *ownersv1.Owner) diag.Diagnost
 	return diags
 }
 
-func guard(op common.Operation, o *ownersv1.Owner) diag.Diagnostics {
-	return common.CheckOwnership(op, kind, o.GetId(), o.GetConfigNamespace(), o.GetSource().String())
+// guard runs the namespace guard. expected is the expected_config_namespace of
+// the plan.
+func guard(op common.Operation, o *ownersv1.Owner, expected types.String) diag.Diagnostics {
+	return common.CheckOwnership(op, kind, o.GetId(), o.GetConfigNamespace(), o.GetSource().String(), common.StringValue(expected))
 }
 
 func (r *ownerResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
@@ -133,7 +136,7 @@ func (r *ownerResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 		etag = common.Etag(state.Etag)
 	}
 	if !creating {
-		if d := common.CheckPlannedUpdate("owner", state.Id.ValueString(), state.ConfigNamespace); d.HasError() {
+		if d := common.CheckPlannedUpdate("owner", state.Id.ValueString(), state.ConfigNamespace, plan.ExpectedConfigNamespace); d.HasError() {
 			resp.Diagnostics.Append(d...)
 			return
 		}
@@ -158,7 +161,7 @@ func (r *ownerResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanR
 		Action:            action,
 		Mapper:            pathMapper,
 		Send: func(ctx context.Context) error {
-			rq, diags := upsertRequest(ctx, plan, etag, true)
+			rq, diags := upsertRequest(ctx, plan, etag, common.StringValue(state.ConfigNamespace), true)
 			if diags.HasError() {
 				// The apply shows the same error.
 				return nil
@@ -177,7 +180,7 @@ func (r *ownerResource) Create(ctx context.Context, req resource.CreateRequest, 
 		return
 	}
 	plan.Id = types.StringValue(common.IDOrNew(plan.Id))
-	r.upsert(ctx, &plan, nil, "create the owner", &resp.Diagnostics)
+	r.upsert(ctx, &plan, nil, "", "create the owner", &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -197,22 +200,23 @@ func (r *ownerResource) Update(ctx context.Context, req resource.UpdateRequest, 
 		return
 	}
 	if found {
-		resp.Diagnostics.Append(guard(common.OpUpdate, stored)...)
+		resp.Diagnostics.Append(guard(common.OpUpdate, stored, plan.ExpectedConfigNamespace)...)
 		if resp.Diagnostics.HasError() {
 			return
 		}
 	}
 	plan.Id = state.Id
-	r.upsert(ctx, &plan, common.Etag(state.Etag), "update the owner", &resp.Diagnostics)
+	r.upsert(ctx, &plan, common.Etag(state.Etag), stored.GetConfigNamespace(), "update the owner", &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
-// upsert writes m and sets m from the stored owner.
-func (r *ownerResource) upsert(ctx context.Context, m *gen.Model, etag *string, action string, diags *diag.Diagnostics) {
-	rq, d := upsertRequest(ctx, *m, etag, false)
+// upsert writes m and sets m from the stored owner. stored is the config
+// namespace of the last read.
+func (r *ownerResource) upsert(ctx context.Context, m *gen.Model, etag *string, stored, action string, diags *diag.Diagnostics) {
+	rq, d := upsertRequest(ctx, *m, etag, stored, false)
 	diags.Append(d...)
 	if diags.HasError() {
 		return
@@ -247,7 +251,7 @@ func (r *ownerResource) Read(ctx context.Context, req resource.ReadRequest, resp
 		return
 	}
 	if importing {
-		resp.Diagnostics.Append(guard(common.OpImport, o)...)
+		resp.Diagnostics.Append(guard(common.OpImport, o, types.StringNull())...)
 		if resp.Diagnostics.HasError() {
 			return
 		}
@@ -274,7 +278,7 @@ func (r *ownerResource) Delete(ctx context.Context, req resource.DeleteRequest, 
 	if !found {
 		return
 	}
-	resp.Diagnostics.Append(guard(common.OpDelete, stored)...)
+	resp.Diagnostics.Append(guard(common.OpDelete, stored, types.StringNull())...)
 	if resp.Diagnostics.HasError() {
 		return
 	}

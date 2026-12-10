@@ -117,10 +117,13 @@ user to upgrade the provider. Do not catch `UNIMPLEMENTED` in a resource.
 ### One tool for each object
 
 - Every write of an object with a config namespace sends `opentofu`.
-- If a stored object has another config namespace, the provider refuses to import, update or delete it. The error names the namespace.
+- If a stored object has another config namespace, the provider refuses to update or delete it. The error names the namespace. An import of such an object passes, and the plan after it shows the error.
 - If a stored object has no config namespace, an import adopts it. Each resource has a computed `config_namespace` attribute with the plan value `opentofu`, so the plan after the import shows that update. The import itself writes nothing.
 - If a stored object comes from an integration (its `source` is not `common.SourceDefault`), the provider refuses to import or update it.
-- The provider cannot take over an object from another tool. It does not send `expected_config_namespace` yet. If you remove an object from a `synqcli` file, the next deploy deletes the object. So a doc or a diagnostic must not tell the user to free an object that way. Tell the user to create a new object with OpenTofu.
+- An owner, a data product, a domain and an alert have the optional attribute `expected_config_namespace`. If it equals the stored namespace, the update passes the guard and sends it: a take over. The provider sends it only while another namespace is stored (`common.ExpectedNamespace`), so a configuration can keep it after the take over. A delete never takes over.
+- An alert of a deploy with no namespace stores the empty namespace. Its take over needs `expected_config_namespace = ""`, not null.
+- An ownership has no take over. The take over of its owner moves it. The provider refuses an ownership of an owner of another tool, and the error tells the user to take the owner over first.
+- If you remove an object from a `synqcli` file, the next deploy deletes the object. So a doc or a diagnostic must not tell the user to free an object that way. Tell the user to take it over with OpenTofu first, then remove it from the `synqcli` file. After the take over, `synqcli` does not delete it, as it deletes only objects that store its own namespace.
 - `synqcli` manages the same objects. It reserves the namespace `opentofu` and refuses to change an object of another namespace. If you change the namespace guard, adoption or take over here, make sure that `synqcli` still agrees. Update the docs of both tools in the same change.
 
 ### Plans must converge

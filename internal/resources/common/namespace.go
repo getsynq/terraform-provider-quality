@@ -31,27 +31,36 @@ const (
 //
 // kind is the object kind for the message, for example "owner". namespace is
 // the stored config namespace. source is the name of the stored source enum
-// value, or "" if the object has no source field (an alert).
+// value, or "" if the object has no source field (an alert). expected is the
+// expected_config_namespace of the configuration, "" if it does not set one.
 //
-// The guard refuses an import, update or delete of an object that another
-// config namespace owns. An empty namespace or Namespace passes: an import
-// adopts an object without a namespace. The guard also refuses an import or an
-// update of an object whose source is not SourceDefault.
-func CheckOwnership(op Operation, kind, id, namespace, source string) diag.Diagnostics {
+// The guard refuses an update or a delete of an object that another config
+// namespace owns. An update passes if expected equals that namespace: the
+// update takes the object over. An import passes, so that the plan can show
+// the take over or the error of CheckPlannedUpdate. An empty namespace or
+// Namespace passes: an import adopts an object without a namespace. The guard
+// also refuses an import or an update of an object whose source is not
+// SourceDefault.
+func CheckOwnership(op Operation, kind, id, namespace, source, expected string) diag.Diagnostics {
 	var diags diag.Diagnostics
-	if namespace != "" && namespace != Namespace {
+	if Foreign(namespace) && op != OpImport && (op == OpDelete || expected != namespace) {
 		detail := fmt.Sprintf("The %s %q has the config namespace %q. Another tool manages it, "+
 			"so the provider does not %s it.\n\n", kind, id, namespace, op)
-		switch op {
-		case OpImport:
-			detail += fmt.Sprintf("The provider cannot take an object over from another tool. To manage it "+
-				"with OpenTofu, create a new object with OpenTofu and delete this one with the tool that uses "+
-				"the config namespace %q. Or remove the import block and the resource from the configuration.", namespace)
+		switch {
+		case op == OpDelete:
+			detail += fmt.Sprintf("To stop managing it with OpenTofu, run `tofu state rm` with the resource address "+
+				"and remove the resource from the configuration. Nothing is deleted. To delete it, take it over "+
+				"first: set `expected_config_namespace = %q` and apply.", namespace)
+		case expected != "":
+			detail += fmt.Sprintf("The configuration sets `expected_config_namespace = %q`, but the stored "+
+				"namespace is %q. Check which tool manages the object now.", expected, namespace)
 		default:
-			detail += fmt.Sprintf("The tool that uses the config namespace %q took the object after the provider "+
-				"managed it. Decide which tool manages it. To stop managing it with OpenTofu, "+
-				"run `tofu state rm` with the resource address and remove the resource from the configuration. "+
-				"Nothing is deleted.", namespace)
+			detail += fmt.Sprintf("To take it over, set `expected_config_namespace = %q` in the resource. "+
+				"The apply then moves the %s to the config namespace %q. It keeps its id and history. "+
+				"After the apply, remove the %s from the configuration of the other tool. "+
+				"To leave it to the other tool, run `tofu state rm` with the resource address, or remove "+
+				"the import block, and remove the resource from the configuration. Nothing is deleted.",
+				namespace, kind, Namespace, kind)
 		}
 		diags.AddError(fmt.Sprintf("Cannot %s the %s: another tool manages it", op, kind), detail)
 		return diags
@@ -64,6 +73,30 @@ func CheckOwnership(op Operation, kind, id, namespace, source string) diag.Diagn
 				"and remove the resource from the configuration.", kind, id, source, op))
 	}
 	return diags
+}
+
+// Foreign tells if another tool manages an object with the stored config
+// namespace namespace.
+func Foreign(namespace string) bool {
+	return namespace != "" && namespace != Namespace
+}
+
+// ExpectedNamespace is the expected_config_namespace of a write. stored is the
+// namespace of the last read. The write sends it only for a take over, so a
+// configuration can keep expected_config_namespace after the take over.
+func ExpectedNamespace(stored string) *string {
+	if !Foreign(stored) {
+		return nil
+	}
+	return &stored
+}
+
+// StringValue is the value of s, "" if it is null or unknown.
+func StringValue(s types.String) string {
+	if s.IsNull() || s.IsUnknown() {
+		return ""
+	}
+	return s.ValueString()
 }
 
 // NamespacePlanModifier returns the plan modifier of the computed
@@ -127,9 +160,11 @@ func ReadNamespace(prior types.String, stored string) types.String {
 // of CheckOwnership, before the validate_only check sends the request and the
 // server refuses it with a message that does not tell what to do. A null or
 // unknown namespace passes. The update itself reads the object again.
-func CheckPlannedUpdate(kind, id string, namespace types.String) diag.Diagnostics {
+//
+// expected is the expected_config_namespace of the plan.
+func CheckPlannedUpdate(kind, id string, namespace, expected types.String) diag.Diagnostics {
 	if namespace.IsNull() || namespace.IsUnknown() {
 		return nil
 	}
-	return CheckOwnership(OpUpdate, kind, id, namespace.ValueString(), "")
+	return CheckOwnership(OpUpdate, kind, id, namespace.ValueString(), "", StringValue(expected))
 }

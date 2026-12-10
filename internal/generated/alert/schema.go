@@ -83,6 +83,10 @@ func Schema() schema.Schema {
 				Description: "The version tag of the object at the last read. The provider sends it with each update and delete. If someone changed the object since that read, the API refuses the write and the apply fails. The value is opaque, so do not parse it.",
 				Computed:    true,
 			},
+			"expected_config_namespace": schema.StringAttribute{
+				Description: "The config namespace of the tool that manages the alert now, for example a `synqcli` namespace. Set it to take the alert over from that tool. The apply then moves the alert to the namespace `opentofu`, and the alert keeps its id and its history. If the stored namespace is another one, the plan fails. The provider sends this value only while another namespace is stored, so you can keep it after the take over. Then remove the alert from the configuration of the other tool. An alert of a deploy with no namespace has the empty namespace: set the empty string to take it over.",
+				Optional:    true,
+			},
 			"id": schema.StringAttribute{
 				Description:   "The `fqn` of the alert. The API generates the UUID of an alert, so the provider uses the `fqn` as the id.",
 				Computed:      true,
@@ -94,16 +98,17 @@ func Schema() schema.Schema {
 
 // Model is the state and the plan of quality_alert.
 type Model struct {
-	Name              types.String `tfsdk:"name"`
-	Fqn               types.String `tfsdk:"fqn"`
-	Template          types.Object `tfsdk:"template"`
-	IssueLifecycle    types.Object `tfsdk:"issue_lifecycle"`
-	SchemaChange      types.Object `tfsdk:"schema_change"`
-	IncidentLifecycle types.Object `tfsdk:"incident_lifecycle"`
-	ConfigNamespace   types.String `tfsdk:"config_namespace"`
-	IsDisabled        types.Bool   `tfsdk:"is_disabled"`
-	Etag              types.String `tfsdk:"etag"`
-	Id                types.String `tfsdk:"id"`
+	Name                    types.String `tfsdk:"name"`
+	Fqn                     types.String `tfsdk:"fqn"`
+	Template                types.Object `tfsdk:"template"`
+	IssueLifecycle          types.Object `tfsdk:"issue_lifecycle"`
+	SchemaChange            types.Object `tfsdk:"schema_change"`
+	IncidentLifecycle       types.Object `tfsdk:"incident_lifecycle"`
+	ConfigNamespace         types.String `tfsdk:"config_namespace"`
+	IsDisabled              types.Bool   `tfsdk:"is_disabled"`
+	Etag                    types.String `tfsdk:"etag"`
+	ExpectedConfigNamespace types.String `tfsdk:"expected_config_namespace"`
+	Id                      types.String `tfsdk:"id"`
 }
 
 // ToProto converts the model to the upsert message. It does not set a
@@ -146,6 +151,9 @@ func (m Model) ToProto(ctx context.Context) (*servicesv2.UpsertRequest, diag.Dia
 	}
 	if !m.Etag.IsNull() && !m.Etag.IsUnknown() {
 		msg.SetEtag(m.Etag.ValueString())
+	}
+	if !m.ExpectedConfigNamespace.IsNull() && !m.ExpectedConfigNamespace.IsUnknown() {
+		msg.SetExpectedConfigNamespace(m.ExpectedConfigNamespace.ValueString())
 	}
 	return msg, diags
 }

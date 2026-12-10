@@ -28,8 +28,8 @@ The provider and `synqcli` each refuse an object of the other tool:
 - The provider sends the config namespace `opentofu` on every write of an owner, an ownership, a data
   product, a domain and an alert. A delete also sends it.
 - `opentofu` is reserved. `synqcli` refuses it, so a `synqcli` deploy cannot adopt an object of the provider.
-- If a stored object has another config namespace, the provider refuses to import, update or delete it.
-  The error names the namespace.
+- If a stored object has another config namespace, the provider refuses to update or delete it. The
+  error names the namespace. An import passes, so that the plan can show the take over or the error.
 - An import of an object with no config namespace adopts the object. Each resource has a computed
   `config_namespace` attribute. Its plan value is always `opentofu`. The plan after the import shows an
   update of `config_namespace`, and the apply stores it. The import itself writes nothing.
@@ -44,8 +44,20 @@ An ownership has no config namespace. The namespace of its owner applies to it:
 - The provider reads the namespace of the owner from `Ownership.owner_config_namespace`. It refuses an
   ownership whose owner has another namespace.
 
-To take over an object of `synqcli`, the API has `expected_config_namespace`. The provider does not
-send it yet. See `PLAN.md` § Open questions.
+To take over an object of another tool, the configuration sets `expected_config_namespace` to the stored
+namespace. The attribute is the proto field, so its name is the same in the API docs.
+
+- The update sends `expected_config_namespace`, and the server moves the object to `opentofu`. The
+  server compares it with the stored namespace, so two take overs of one object cannot both succeed.
+- The provider sends it only while another namespace is stored. After the take over the configuration
+  can keep it, and the plan converges.
+- If it does not equal the stored namespace, the plan fails and names the stored namespace.
+- A delete never takes over. To delete an object of another tool, take it over first.
+- An ownership has no take over of its own. The take over of its owner moves it. The provider reads the
+  namespace of the owner at plan time and refuses an ownership of a foreign owner, so the user takes
+  the owner over in one apply and imports the ownerships in the next one.
+- `synqcli` deletes only objects that store its own namespace. So after the take over, the user removes
+  the object from the `synqcli` file and `synqcli` does not delete it. The other order deletes it.
 
 ## Where the provider lives
 

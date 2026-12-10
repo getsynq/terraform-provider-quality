@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strings"
 	"testing"
 
 	"buf.build/gen/go/getsynq/api/grpc/go/synq/alerts/services/v2/servicesv2grpc"
@@ -340,8 +341,62 @@ func TestAlertImportAdopts(t *testing.T) {
 	})
 }
 
+// takeOverAlert is incidentAlert with expected_config_namespace.
+func takeOverAlert(name, expected string) string {
+	return strings.Replace(incidentAlert(name), "  incident_lifecycle = {",
+		fmt.Sprintf("  expected_config_namespace = %q\n  incident_lifecycle = {", expected), 1)
+}
+
+// An alert with an empty namespace is taken over with an empty
+// expected_config_namespace.
+func TestAlertTakeOver(t *testing.T) {
+	for _, ns := range []string{"synqcli", ""} {
+		t.Run(fmt.Sprintf("namespace=%q", ns), func(t *testing.T) {
+			fake, c := fakeapi.Start(t)
+			fake.PutAlert(storedIncident("Incidents", proto.String(ns)))
+			resource.UnitTest(t, resource.TestCase{
+				ProtoV6ProviderFactories: qacctest.Factories(c),
+				Steps: []resource.TestStep{
+					{
+						Config:      importBlock(fqn) + takeOverAlert("Incidents", "team-b"),
+						ExpectError: regexp.MustCompile(`Cannot update the alert: another tool manages it`),
+					},
+					{
+						Config: importBlock(fqn) + takeOverAlert("Incidents", ns),
+						ConfigPlanChecks: resource.ConfigPlanChecks{
+							PreApply:             []plancheck.PlanCheck{plancheck.ExpectResourceAction(addr, plancheck.ResourceActionUpdate)},
+							PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+						},
+						Check: func(*terraform.State) error {
+							if a, _ := fake.Alert(fqn); a.GetConfigNamespace() != common.Namespace {
+								return fmt.Errorf("stored config namespace = %q, want the take over", a.GetConfigNamespace())
+							}
+							w := writes(fake)
+							if len(w) != 1 || w[0].ExpectedConfigNamespace == nil || w[0].GetExpectedConfigNamespace() != ns {
+								return fmt.Errorf("writes = %v, want one take over from %q", w, ns)
+							}
+							return nil
+						},
+					},
+					{
+						Config: takeOverAlert("Incidents renamed", ns),
+						Check: func(*terraform.State) error {
+							w := writes(fake)
+							if len(w) != 2 || w[1].ExpectedConfigNamespace != nil {
+								return fmt.Errorf("writes = %v, want an update without expected_config_namespace", w)
+							}
+							return nil
+						},
+					},
+				},
+			})
+		})
+	}
+}
+
 // The provider refuses an alert of another tool. A deploy that declares no
-// namespace stores "", which is not free.
+// namespace stores "", which is not free. The import passes, and the plan
+// tells how to take the alert over.
 func TestAlertRefusesOtherTool(t *testing.T) {
 	for _, ns := range []string{"synqcli", ""} {
 		t.Run(fmt.Sprintf("namespace=%q", ns), func(t *testing.T) {
@@ -350,8 +405,9 @@ func TestAlertRefusesOtherTool(t *testing.T) {
 			resource.UnitTest(t, resource.TestCase{
 				ProtoV6ProviderFactories: qacctest.Factories(c),
 				Steps: []resource.TestStep{{
-					Config:      importBlock(fqn) + incidentAlert("Incidents"),
-					ExpectError: regexp.MustCompile(`Cannot import the alert: another tool manages it`),
+					Config: importBlock(fqn) + incidentAlert("Incidents"),
+					ExpectError: regexp.MustCompile(`(?s)Cannot update the alert: another tool manages it.*` +
+						regexp.QuoteMeta(fmt.Sprintf("expected_config_namespace = %q", ns))),
 				}},
 			})
 			if w := writes(fake); len(w) != 0 {

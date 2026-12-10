@@ -4,14 +4,14 @@ page_title: "quality_alert Resource - quality"
 subcategory: ""
 description: |-
   An alert sends notifications to Slack, Microsoft Teams, email, a webhook or an owner. Set exactly one kind: issue_lifecycle for issues on the selected assets, schema_change for schema changes on the selected assets, or incident_lifecycle for incident state changes.
-  The fqn identifies the alert. Changing fqn, the alert kind or the owner forces replacement. If an alert with the same fqn already exists, the create fails, so import that alert with its fqn instead. If the configuration does not set is_disabled, the provider keeps the stored value, so people can pause the alert in the app.
+  The fqn identifies the alert. Changing fqn, the alert kind or the owner forces replacement. If an alert with the same fqn already exists, the create fails, so import that alert with its fqn instead. To take over an alert that another tool manages, set expected_config_namespace. If the configuration does not set is_disabled, the provider keeps the stored value, so people can pause the alert in the app.
 ---
 
 # quality_alert (Resource)
 
 An alert sends notifications to Slack, Microsoft Teams, email, a webhook or an owner. Set exactly one kind: `issue_lifecycle` for issues on the selected assets, `schema_change` for schema changes on the selected assets, or `incident_lifecycle` for incident state changes.
 
-The `fqn` identifies the alert. Changing `fqn`, the alert kind or the `owner` forces replacement. If an alert with the same `fqn` already exists, the create fails, so import that alert with its `fqn` instead. If the configuration does not set `is_disabled`, the provider keeps the stored value, so people can pause the alert in the app.
+The `fqn` identifies the alert. Changing `fqn`, the alert kind or the `owner` forces replacement. If an alert with the same `fqn` already exists, the create fails, so import that alert with its `fqn` instead. To take over an alert that another tool manages, set `expected_config_namespace`. If the configuration does not set `is_disabled`, the provider keeps the stored value, so people can pause the alert in the app.
 
 ## Example Usage
 
@@ -65,6 +65,7 @@ resource "quality_alert" "incidents" {
 
 ### Optional
 
+- `expected_config_namespace` (String) The config namespace of the tool that manages the alert now, for example a `synqcli` namespace. Set it to take the alert over from that tool. The apply then moves the alert to the namespace `opentofu`, and the alert keeps its id and its history. If the stored namespace is another one, the plan fails. The provider sends this value only while another namespace is stored, so you can keep it after the take over. Then remove the alert from the configuration of the other tool. An alert of a deploy with no namespace has the empty namespace: set the empty string to take it over.
 - `incident_lifecycle` (Attributes) Fires on incident state transitions.
 
 Set exactly one of `issue_lifecycle`, `schema_change`, `incident_lifecycle`. (see [below for nested schema](#nestedatt--incident_lifecycle))
