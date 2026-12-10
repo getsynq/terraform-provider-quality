@@ -120,6 +120,8 @@ user to upgrade the provider. Do not catch `UNIMPLEMENTED` in a resource.
 - If a stored object has another config namespace, the provider refuses to import, update or delete it. The error names the namespace.
 - If a stored object has no config namespace, an import adopts it. Each resource has a computed `config_namespace` attribute with the plan value `opentofu`, so the plan after the import shows that update. The import itself writes nothing.
 - If a stored object comes from an integration (its `source` is not `common.SourceDefault`), the provider refuses to import or update it.
+- The provider cannot take over an object from another tool. It does not send `expected_config_namespace` yet. If you remove an object from a `synqcli` file, the next deploy deletes the object. So a doc or a diagnostic must not tell the user to free an object that way. Tell the user to create a new object with OpenTofu.
+- `synqcli` manages the same objects. It reserves the namespace `opentofu` and refuses to change an object of another namespace. If you change the namespace guard, adoption or take over here, make sure that `synqcli` still agrees. Update the docs of both tools in the same change.
 
 ### Plans must converge
 
@@ -176,6 +178,14 @@ The public docs tell what each object does in the app. Read them before you writ
 - Alerts: <https://docs.synq.io/alerts/alert-overview>
 - User roles: <https://docs.synq.io/admin/user_roles>
 - API clients and scopes: <https://docs.synq.io/api-reference/getting-started>, <https://docs.synq.io/api-reference/scopes>
+- `synqcli` manages the same objects from YAML: <https://docs.synq.io/ownership/governance-as-code>.
+
+## Release
+
+1. Push a tag `vX.Y.Z` on `main`. `release.yml` runs GoReleaser and signs `SHA256SUMS` with the GPG key in the secrets `GPG_PRIVATE_KEY` and `PASSPHRASE`.
+2. Check the signature with `gpg --verify` on the release assets.
+3. The Terraform registry and the OpenTofu registry read new tags themselves. A new signing key must go to both registries before a release that uses it.
+4. Submit a key or a provider to the OpenTofu registry only through the issue forms of `opentofu/registry` in the GitHub UI. The bot refuses issues made with the API or `gh`. The submitter must be a public member of `getsynq`.
 
 ## Writing
 
